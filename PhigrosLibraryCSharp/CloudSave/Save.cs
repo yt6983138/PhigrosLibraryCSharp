@@ -10,7 +10,7 @@ namespace PhigrosLibraryCSharp.CloudSave;
 /// <summary>
 /// A helper that can be used to query save data or decrypt local save.
 /// </summary>
-public class Save : IDisposable
+public class Save : ISave
 {
 	#region Constants
 	/// <summary>
@@ -300,14 +300,10 @@ public class Save : IDisposable
 		// the get player info will set the _userObjectId, so we can just call it and return the result
 		return (await this.GetPlayerInfoAsync()).ObjectId;
 	}
-	/// <summary>
-	/// Get the <see cref="PlayerInfo"/> of the user.
-	/// </summary>
+	/// <inheritdoc />
 	/// <remarks>
 	/// This method will set the user object ID cache, so subsequent calls to <see cref="GetUserObjectId"/> will be faster.
 	/// </remarks>
-	/// <param name="ct">The cancellation token to cancel the operation.</param>
-	/// <returns><see cref="PlayerInfo"/> of the user.</returns>
 	public async Task<PlayerInfo> GetPlayerInfoAsync(CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await this.GetAsync(this.GetAddress(CloudMeAddress), ct);
@@ -327,6 +323,13 @@ public class Save : IDisposable
 			ObjectId = objectId,
 		};
 	}
+
+	/// <inheritdoc />
+	async Task<ISaveContext> ISave.GetSaveContextAsync(int index, CancellationToken ct)
+	{
+		return await this.GetSaveContextAsync(index, null, ct);
+	}
+
 	/// <summary>
 	/// Retrieves the save for the specified index.
 	/// </summary>

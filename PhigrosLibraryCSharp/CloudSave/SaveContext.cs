@@ -5,7 +5,7 @@ namespace PhigrosLibraryCSharp.CloudSave;
 /// <summary>
 /// Represents the context of a save file, including decrypted data.
 /// </summary>
-public class SaveContext
+public class SaveContext : ISaveContext
 {
 	/// <summary>
 	/// Function to encrypt or decrypt data. The input is the raw data, and the output is the processed data.
@@ -79,6 +79,11 @@ public class SaveContext
 	/// Gets the decrypted user information entry.
 	/// </summary>
 	public Entry DecryptedGameUserInfo { get => this.DecryptedDataEntries["user"]; set => this.DecryptedDataEntries["user"] = value; }
+
+	/// <inheritdoc />
+	public DateTime CreationTimeUTC => this.OriginalCloudObject.CreatedAt;
+	/// <inheritdoc />
+	public DateTime ModificationTimeUTC => this.OriginalCloudObject.ModifiedAt.Time;
 
 	/// <summary>
 	/// Initializes a new instance of the <see cref="SaveContext"/> class. Recommend to use
@@ -160,64 +165,42 @@ public class SaveContext
 	}
 
 	#region Read operations
-	/// <summary>
-	/// Reads the player's play summary.
-	/// </summary>
-	/// <returns>The player's summary.</returns>
+	/// <inheritdoc />
 	public Summary ReadSummary()
 	{
 		using BinaryReader reader = BinaryReader.FromArray(this.RawSummary, out _);
 
 		return Summary.FromReader(reader, 0);
 	}
-	/// <summary>
-	/// Read the player's game records.
-	/// </summary>
-	/// <returns>The player's game records.</returns>
+	/// <inheritdoc />
 	public GameRecord ReadGameRecord()
 	{
 		Entry entry = this.DecryptedGameRecord;
 		using BinaryReader reader = BinaryReader.FromArray(entry.Data, out _);
 		return GameRecord.FromReader(reader, entry.ObjectVersion);
 	}
-
-	/// <summary>
-	/// Reads the player's game settings.
-	/// </summary>
-	/// <returns>The player's game settings.</returns>
+	/// <inheritdoc />
 	public GameSettings ReadGameSettings()
 	{
 		Entry entry = this.DecryptedGameSettings;
 		using BinaryReader reader = BinaryReader.FromArray(entry.Data, out _);
 		return GameSettings.FromReader(reader, entry.ObjectVersion);
 	}
-
-	/// <summary>
-	/// Reads the player's game progress.
-	/// </summary>
-	/// <returns>The player's game progress.</returns>
+	/// <inheritdoc />
 	public GameProgress ReadGameProgress()
 	{
 		Entry entry = this.DecryptedGameProgress;
 		using BinaryReader reader = BinaryReader.FromArray(entry.Data, out _);
 		return GameProgress.FromReader(reader, entry.ObjectVersion);
 	}
-
-	/// <summary>
-	/// Reads the player's game key.
-	/// </summary>
-	/// <returns>The player's game key.</returns>
+	/// <inheritdoc />
 	public GameKey ReadGameKey()
 	{
 		Entry entry = this.DecryptedGameKey;
 		using BinaryReader reader = BinaryReader.FromArray(entry.Data, out _);
 		return GameKey.FromReader(reader, entry.ObjectVersion);
 	}
-
-	/// <summary>
-	/// Reads the player's game user info.
-	/// </summary>
-	/// <returns>Player's game user info.</returns>
+	/// <inheritdoc />
 	public GameUserInfo ReadGameUserInfo()
 	{
 		Entry entry = this.DecryptedGameUserInfo;
@@ -227,10 +210,7 @@ public class SaveContext
 	#endregion
 
 	#region Save operations
-	/// <summary>
-	/// Saves the player's play summary to this context.
-	/// </summary>
-	/// <param name="summary">The player's play summary to save.</param>
+	/// <inheritdoc />
 	public void SaveSummary(Summary summary)
 	{
 		using MemoryStream stream = new();
@@ -240,10 +220,7 @@ public class SaveContext
 		}
 		this.RawSummary = stream.ToArray();
 	}
-	/// <summary>
-	/// Saves the player's game record to this context.
-	/// </summary>
-	/// <param name="record">The player's game record to save.</param>
+	/// <inheritdoc />
 	public void SaveGameRecord(GameRecord record)
 	{
 		using MemoryStream stream = new();
@@ -255,10 +232,7 @@ public class SaveContext
 		}
 		this.DecryptedGameRecord = new(version, stream.ToArray());
 	}
-	/// <summary>
-	/// Saves the player's game settings to this context.
-	/// </summary>
-	/// <param name="settings">The player's game settings to save.</param>
+	/// <inheritdoc />
 	public void SaveGameSettings(GameSettings settings)
 	{
 		using MemoryStream stream = new();
@@ -270,10 +244,7 @@ public class SaveContext
 		}
 		this.DecryptedGameSettings = new(version, stream.ToArray());
 	}
-	/// <summary>
-	/// Saves the player's game progress to this context.
-	/// </summary>
-	/// <param name="progress">The player's game progress to save.</param>
+	/// <inheritdoc />
 	public void SaveGameProgress(GameProgress progress)
 	{
 		using MemoryStream stream = new();
@@ -285,10 +256,7 @@ public class SaveContext
 		}
 		this.DecryptedGameProgress = new(version, stream.ToArray());
 	}
-	/// <summary>
-	/// Saves the player's game key to this context.
-	/// </summary>
-	/// <param name="key">The player's game key to save.</param>
+	/// <inheritdoc />
 	public void SaveGameKey(GameKey key)
 	{
 		using MemoryStream stream = new();
@@ -300,10 +268,7 @@ public class SaveContext
 		}
 		this.DecryptedGameKey = new(version, stream.ToArray());
 	}
-	/// <summary>
-	/// Saves the player's game user info to this context.
-	/// </summary>
-	/// <param name="userInfo">The player's game user info to save.</param>
+	/// <inheritdoc />
 	public void SaveGameUserInfo(GameUserInfo userInfo)
 	{
 		using MemoryStream stream = new();

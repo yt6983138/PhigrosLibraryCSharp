@@ -1,10 +1,13 @@
+# 5.2.1
+- Added abstraction for `Save` and `SaveContext` to allow users to implement their own cloud save logic. Corrsponding interfaces: `ISave` and `ISaveContext`.
+
+<RELEASE_NOTE_END>
+
 # 5.2.0
 - Fix `GameRecord` serialization not ordering the scores correctly.
 - `Money.Equals` is now overridable.
 - Remade entire test suite (no visible changes in the public API for this).
 - Added support for 4.0.0 save files (`gameProgress` v5).
-
-<RELEASE_NOTE_END>
 
 # 5.1.0
 - Improve AOT support. All serializations should have been fixed to work with AOT compilation. As side effect, some internal types are now public, like `PartialTapTapQRCodeData`.
