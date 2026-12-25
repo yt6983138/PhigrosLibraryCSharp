@@ -55,3 +55,8 @@ the `ChartConstantKey` would be song id and difficulty combined together, and th
 Example difficulty value pair: `{ new ChartConstantKey("Credits.Frums.0", Difficulty.IN), 14.0f }`
 
 For more info, please check the common examples. <br/>
+
+# Contributing and AI-Usage Disclosure
+Since 2026/12/25, this repo now accepts AI-assisted contributions. Before this date, all code and documentation was manually written by human contributors.
+
+If you are contributing to this repo, please review the [AI-Assisted Contributions Policy](AI_POLICY.md) before contributing.
