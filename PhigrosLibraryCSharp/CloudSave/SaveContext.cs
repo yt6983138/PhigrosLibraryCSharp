@@ -81,9 +81,9 @@ public class SaveContext : ISaveContext
 	public Entry DecryptedGameUserInfo { get => this.DecryptedDataEntries["user"]; set => this.DecryptedDataEntries["user"] = value; }
 
 	/// <inheritdoc />
-	public DateTime CreationTimeUTC => this.OriginalCloudObject.CreatedAt;
+	public DateTime CreationTimeUtc => this.OriginalCloudObject.CreatedAt;
 	/// <inheritdoc />
-	public DateTime ModificationTimeUTC => this.OriginalCloudObject.ModifiedAt.Time;
+	public DateTime ModificationTimeUtc => this.OriginalCloudObject.ModifiedAt.Time;
 
 	/// <summary>
 	/// Initializes a new instance of the <see cref="SaveContext"/> class. Recommend to use

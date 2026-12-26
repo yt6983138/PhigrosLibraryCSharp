@@ -315,7 +315,7 @@ public class SaveTest
 		ExposedSave save = this.PrepareGetRawSave(url, out byte[]? data);
 		Assert.AreSequenceEqual(data, await save.GetSaveZipAsync(new SimplifiedSaveInfo()
 		{
-			CreationDate = DateTime.Parse("2025/04/02 16:00"),
+			CreationTime = DateTime.Parse("2025/04/02 16:00"),
 			ModificationTime = DateTime.Parse("2025/04/03 12:00"),
 			Summary = "this shouldn't care about summary",
 			GameSave = new() { Url = url }

@@ -166,7 +166,7 @@ public static class TapTapHelper
 			{ "code", qrCodeData.DeviceCode },
 			{ "version", "1.0" },
 			{ "platform", "unity" },
-			{ "info", "{\"device_id\":\"" + qrCodeData.DeviceID + "\"}" }
+			{ "info", "{\"device_id\":\"" + qrCodeData.DeviceId + "\"}" }
 		};
 		try
 		{

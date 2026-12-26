@@ -11,9 +11,9 @@ public class SimplifiedSaveInfo
 	/// </summary>
 	public required PhiCloudObj GameSave { get; set; }
 	/// <summary>
-	/// The creation date of the save.
+	/// The creation time of the save.
 	/// </summary>
-	public required DateTime CreationDate { get; set; }
+	public required DateTime CreationTime { get; set; }
 	/// <summary>
 	/// The last modified time of the save.
 	/// </summary>

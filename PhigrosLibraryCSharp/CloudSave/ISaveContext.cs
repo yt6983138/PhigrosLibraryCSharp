@@ -9,11 +9,11 @@ public interface ISaveContext
 	/// <summary>
 	/// Modification of this save context in UTC time.
 	/// </summary>
-	DateTime ModificationTimeUTC { get; }
+	DateTime ModificationTimeUtc { get; }
 	/// <summary>
 	/// Creation of this save context in UTC time.
 	/// </summary>
-	DateTime CreationTimeUTC { get; }
+	DateTime CreationTimeUtc { get; }
 
 	/// <summary>
 	/// Reads the player's play summary.

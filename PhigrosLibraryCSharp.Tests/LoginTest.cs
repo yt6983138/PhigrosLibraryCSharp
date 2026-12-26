@@ -154,7 +154,7 @@ public class LoginTest
 		Assert.AreEqual(300, result.ExpiresInSeconds);
 		Assert.AreEqual("https://taptap.local/qr/example", result.Url);
 		Assert.AreEqual(5, result.Interval);
-		Assert.IsFalse(string.IsNullOrEmpty(result.DeviceID));
+		Assert.IsFalse(string.IsNullOrEmpty(result.DeviceId));
 	}
 
 	[TestMethod]
@@ -162,7 +162,7 @@ public class LoginTest
 	{
 		CompleteQRCodeData qrCodeData = new()
 		{
-			DeviceID = "test_device_id",
+			DeviceId = "test_device_id",
 			DeviceCode = "test_device_code",
 			ExpiresInSeconds = 300,
 			Url = "https://taptap.local/qr/test",
@@ -218,7 +218,7 @@ public class LoginTest
 	{
 		CompleteQRCodeData qrCodeData = new()
 		{
-			DeviceID = "test_device_id",
+			DeviceId = "test_device_id",
 			DeviceCode = "test_device_code",
 			ExpiresInSeconds = 300,
 			Url = "https://taptap.local/qr/test",
@@ -245,7 +245,7 @@ public class LoginTest
 	{
 		CompleteQRCodeData qrCodeData = new()
 		{
-			DeviceID = "test_device_id",
+			DeviceId = "test_device_id",
 			DeviceCode = "test_device_code",
 			ExpiresInSeconds = 300,
 			Url = "https://taptap.local/qr/test",

@@ -64,7 +64,7 @@ public class SaveInfo
 			{
 				Url = this.GameFile?.Url
 			},
-			CreationDate = this.CreatedAt,
+			CreationTime = this.CreatedAt,
 			ModificationTime = this.UpdatedAt,
 			Summary = this.Summary
 		};
