@@ -132,12 +132,13 @@ public class SaveContextTest
 		Assert.AreEquivalent(expected, context.ReadGameRecord());
 	}
 
-	[TestMethod]
-	public async Task TestGameProgressSerialize()
+	private static readonly byte[] GameProgressVersion5Data = [0x06, 0x03, 0x33, 0x2e, 0x30, 0x2a, 0x43, 0x01, 0x64, 0x32, 0x0a, 0x01, 0x00, 0x03, 0x04, 0x08, 0x01, 0x11, 0x02, 0x06, 0x04, 0x01, 0x03, 0x94, 0x11, 0x74, 0x68, 0x69, 0x73, 0x20, 0x69, 0x73, 0x20, 0x61, 0x6e, 0x20, 0x73, 0x65, 0x63, 0x72, 0x65, 0x74];
+	private static readonly byte[] GameProgressVersion6Data = [.. GameProgressVersion5Data, 0x81, 0x07, 0x04];
+
+	private static GameProgress CreateGameProgress(byte version, GameProgressNodeVersion6? node6)
 	{
-		byte[] expected = [0x06, 0x03, 0x33, 0x2e, 0x30, 0x2a, 0x43, 0x01, 0x64, 0x32, 0x0a, 0x01, 0x00, 0x03, 0x04, 0x08, 0x01, 0x11, 0x02, 0x06, 0x04, 0x01, 0x03, 0x94, 0x11, 0x74, 0x68, 0x69, 0x73, 0x20, 0x69, 0x73, 0x20, 0x61, 0x6e, 0x20, 0x73, 0x65, 0x63, 0x72, 0x65, 0x74];
-		GameProgress model = new(
-			4,
+		return new(
+			version,
 			false,
 			true,
 			true,
@@ -152,45 +153,56 @@ public class SaveContextTest
 			SongRecordFlag.YATMINSGrade,
 			new(RandomVersionFlag.R | RandomVersionFlag.O,
 				new(Chapter8UnlockFlag.UnlockSecondPhase,
-					DifficultyUnlockFlag.IN | DifficultyUnlockFlag.HD,
+					Chapter8SongUnlockFlag.TheChariotReviivalUnlocked | Chapter8SongUnlockFlag.RetributionUnlocked,
 					new(TakumiUnlockFlag.ATruthSeekerINSGrade,
 						new(Chapter9UnlockFlag.UnlockBegin,
 						Chapter9SongUnlockFlag.ImplexroughUnlocked | Chapter9SongUnlockFlag.AboutTheUniverseUnlocked,
 						0b10010100,
-						"this is an secret")))));
+						"this is an secret",
+						node6)))));
+	}
+
+	// Bit 7 of the song byte is undefined, it must be kept as read.
+	private static GameProgressNodeVersion6 CreateGameProgressNodeVersion6()
+	{
+		return new(
+			Chapter9Phase2SongUnlockFlag.AmetrineUnlocked | (Chapter9Phase2SongUnlockFlag)0x80,
+			Chapter9Phase2UnlockFlag.Begin | Chapter9Phase2UnlockFlag.Passed | Chapter9Phase2UnlockFlag.BaselineChallengeReached,
+			Chapter9Phase2Step.BaselineChallenge);
+	}
+
+	[TestMethod]
+	public async Task TestGameProgressSerialize()
+	{
+		GameProgress model = CreateGameProgress(5, null);
 		SaveContext context = await this.PrepareSaveContext();
 		context.SaveGameProgress(model);
-		Assert.AreSequenceEqual(expected, context.DecryptedGameProgress.Data);
+		Assert.AreSequenceEqual(GameProgressVersion5Data, context.DecryptedGameProgress.Data);
 		Assert.AreEqual(model.Version, context.DecryptedGameProgress.ObjectVersion);
 	}
 	[TestMethod]
 	public async Task TestGameProgressDeserialize()
 	{
-		byte[] data = [0x06, 0x03, 0x33, 0x2e, 0x30, 0x2a, 0x43, 0x01, 0x64, 0x32, 0x0a, 0x01, 0x00, 0x03, 0x04, 0x08, 0x01, 0x11, 0x02, 0x06, 0x04, 0x01, 0x03, 0x94, 0x11, 0x74, 0x68, 0x69, 0x73, 0x20, 0x69, 0x73, 0x20, 0x61, 0x6e, 0x20, 0x73, 0x65, 0x63, 0x72, 0x65, 0x74];
-		GameProgress expected = new(
-			4,
-			false,
-			true,
-			true,
-			false,
-			"3.0",
-			42,
-			new Challenge((ushort)323),
-			new Money(100, 50, 10, 1, 0),
-			DifficultyUnlockFlag.EZ | DifficultyUnlockFlag.HD,
-			DifficultyUnlockFlag.IN,
-			DifficultyUnlockFlag.AT,
-			SongRecordFlag.YATMINSGrade,
-			new(RandomVersionFlag.R | RandomVersionFlag.O,
-				new(Chapter8UnlockFlag.UnlockSecondPhase,
-					DifficultyUnlockFlag.IN | DifficultyUnlockFlag.HD,
-					new(TakumiUnlockFlag.ATruthSeekerINSGrade,
-						new(Chapter9UnlockFlag.UnlockBegin,
-						Chapter9SongUnlockFlag.ImplexroughUnlocked | Chapter9SongUnlockFlag.AboutTheUniverseUnlocked,
-						0b10010100,
-						"this is an secret")))));
+		GameProgress expected = CreateGameProgress(5, null);
 		SaveContext context = await this.PrepareSaveContext();
-		context.DecryptedGameProgress = new(4, data);
+		context.DecryptedGameProgress = new(5, GameProgressVersion5Data);
+		Assert.AreEquivalent(expected, context.ReadGameProgress());
+	}
+	[TestMethod]
+	public async Task TestGameProgressVersion6Serialize()
+	{
+		GameProgress model = CreateGameProgress(6, CreateGameProgressNodeVersion6());
+		SaveContext context = await this.PrepareSaveContext();
+		context.SaveGameProgress(model);
+		Assert.AreSequenceEqual(GameProgressVersion6Data, context.DecryptedGameProgress.Data);
+		Assert.AreEqual(model.Version, context.DecryptedGameProgress.ObjectVersion);
+	}
+	[TestMethod]
+	public async Task TestGameProgressVersion6Deserialize()
+	{
+		GameProgress expected = CreateGameProgress(6, CreateGameProgressNodeVersion6());
+		SaveContext context = await this.PrepareSaveContext();
+		context.DecryptedGameProgress = new(6, GameProgressVersion6Data);
 		Assert.AreEquivalent(expected, context.ReadGameProgress());
 	}
 

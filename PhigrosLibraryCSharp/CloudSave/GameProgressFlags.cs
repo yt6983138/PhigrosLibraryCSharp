@@ -112,13 +112,62 @@ public enum Chapter8UnlockFlag : byte
 	/// </summary>
 	None = 0,
 	/// <summary>
-	/// The first phase has been unlocked.
+	/// The player has entered chapter 8.
 	/// </summary>
 	UnlockBegin = 1 << 0,
 	/// <summary>
-	/// The second phase has been unlocked.
+	/// The second phase has been unlocked. Set together with the unlock of the three songs that end the first phase.
 	/// </summary>
 	UnlockSecondPhase = 1 << 1,
+	/// <summary>
+	/// Chapter 8 has been passed.
+	/// Local key: <c>chapter8Passed</c>
+	/// </summary>
+	Passed = 1 << 2,
+}
+/// <summary>
+/// Chapter 8 songs unlock flag. Each bit is a song, not a difficulty.
+/// </summary>
+/// <remarks>
+/// The bit order comes from community data only and has not been confirmed with a real save.
+/// </remarks>
+[Flags]
+public enum Chapter8SongUnlockFlag : byte
+{
+	/// <summary>
+	/// Nothing has been unlocked.
+	/// </summary>
+	None = 0,
+	/// <summary>
+	/// <c>Crave Wave</c> has been unlocked.
+	/// Local key: <c>C8CraveWaveUnlocked</c>
+	/// </summary>
+	CraveWaveUnlocked = 1 << 0,
+	/// <summary>
+	/// <c>The Chariot ~REVIIVAL~</c> has been unlocked.
+	/// Local key: <c>C8TheChariotREVIIVALUnlocked</c>
+	/// </summary>
+	TheChariotReviivalUnlocked = 1 << 1,
+	/// <summary>
+	/// <c>Retribution</c> has been unlocked.
+	/// Local key: <c>C8RetributionUnlocked</c>
+	/// </summary>
+	RetributionUnlocked = 1 << 2,
+	/// <summary>
+	/// <c>Luminescence</c> has been unlocked.
+	/// Local key: <c>C8LuminescenceUnlocked</c>
+	/// </summary>
+	LuminescenceUnlocked = 1 << 3,
+	/// <summary>
+	/// <c>Distorted Fate</c> has been unlocked.
+	/// Local key: <c>C8DistortedFateUnlocked</c>
+	/// </summary>
+	DistortedFateUnlocked = 1 << 4,
+	/// <summary>
+	/// <c>DESTRUCTION 3,2,1</c> has been unlocked.
+	/// Local key: <c>C8DESTRUCTION321Unlocked</c>
+	/// </summary>
+	Destruction321Unlocked = 1 << 5,
 }
 /// <summary>
 /// The song unlock flag for Takumi, used to store the unlock state of Takumi's songs.
@@ -146,6 +195,7 @@ public enum TakumiUnlockFlag : byte
 /// <summary>
 /// Chapter 9 progress flag.
 /// </summary>
+[Flags]
 public enum Chapter9UnlockFlag : byte
 {
 	/// <summary>
@@ -157,13 +207,15 @@ public enum Chapter9UnlockFlag : byte
 	/// </summary>
 	UnlockBegin = 1 << 0,
 	/// <summary>
-	/// [Unknown]
+	/// The notice about a new life tier has not been shown yet. The tier itself is already unlocked.
+	/// Local key: <c>C9SecretChallengePendingLifeUnlock</c>
 	/// </summary>
 	SecretChallengePendingLifeUnlock = 1 << 1,
 }
 /// <summary>
 /// Chapter 9 songs unlock flag.
 /// </summary>
+[Flags]
 public enum Chapter9SongUnlockFlag : byte
 {
 	/// <summary>
@@ -196,8 +248,104 @@ public enum Chapter9SongUnlockFlag : byte
 	/// </summary>
 	EntranceToTheChaosUnlocked = 1 << 4,
 	/// <summary>
-	/// <c>What do you want more than a Happy ending?</c> has been unlocked.
+	/// The hidden section, <c>True Home, True World</c>, has been unlocked.
+	/// The ending song is <see cref="Chapter9Phase2SongUnlockFlag.HappyEndingUnlocked"/> instead,
+	/// and the Rework version of <c>True Home, True World</c> has no bit.
 	/// Local key: <c>C9S6Unlocked</c>
 	/// </summary>
 	S6Unlocked = 1 << 5,
+}
+/// <summary>
+/// Songs unlock flag for the second phase of chapter 9.
+/// The last four songs unlock together at the ending.
+/// </summary>
+[Flags]
+public enum Chapter9Phase2SongUnlockFlag : byte
+{
+	/// <summary>
+	/// Nothing has been unlocked.
+	/// </summary>
+	None = 0,
+	/// <summary>
+	/// <c>Ametrine</c> has been unlocked.
+	/// Local key: <c>C9AmetrineUnlocked</c>
+	/// </summary>
+	AmetrineUnlocked = 1 << 0,
+	/// <summary>
+	/// <c>Petrichor</c> has been unlocked.
+	/// Local key: <c>C9PetrichorUnlocked</c>
+	/// </summary>
+	PetrichorUnlocked = 1 << 1,
+	/// <summary>
+	/// <c>ハテ</c> has been unlocked.
+	/// Local key: <c>C9HateUnlocked</c>
+	/// </summary>
+	HateUnlocked = 1 << 2,
+	/// <summary>
+	/// <c>Desultory Signals</c> has been unlocked.
+	/// Local key: <c>C9DesultorySignalsUnlocked</c>
+	/// </summary>
+	DesultorySignalsUnlocked = 1 << 3,
+	/// <summary>
+	/// <c>Message</c> has been unlocked.
+	/// Local key: <c>C9MessageUnlocked</c>
+	/// </summary>
+	MessageUnlocked = 1 << 4,
+	/// <summary>
+	/// The ending song has been unlocked.
+	/// Local key: <c>C9HappyEndingUnlocked</c>
+	/// </summary>
+	HappyEndingUnlocked = 1 << 5,
+}
+/// <summary>
+/// Progress flag for the second phase of chapter 9.
+/// </summary>
+[Flags]
+public enum Chapter9Phase2UnlockFlag : byte
+{
+	/// <summary>
+	/// Nothing has been done.
+	/// </summary>
+	None = 0,
+	/// <summary>
+	/// The second phase has begun.
+	/// Local key: <c>Chapter9UnlockSecondPhaseBegin</c>
+	/// </summary>
+	Begin = 1 << 0,
+	/// <summary>
+	/// The second phase has been passed.
+	/// Local key: <c>Chapter9Phase2Passed</c>
+	/// </summary>
+	Passed = 1 << 1,
+	/// <summary>
+	/// The baseline challenge has been reached.
+	/// Local key: <c>C9BaselineChallengeReached</c>
+	/// </summary>
+	BaselineChallengeReached = 1 << 2,
+}
+/// <summary>
+/// The step in the second phase of chapter 9. This is not a set of flags.
+/// </summary>
+public enum Chapter9Phase2Step : byte
+{
+	/// <summary>
+	/// Entry of the second phase.
+	/// </summary>
+	Phase2Entry = 0,
+	/// <summary>
+	/// Waiting for <c>True Home, True World</c>.
+	/// </summary>
+	AwaitTrueHomeTrueWorld = 1,
+	/// <summary>
+	/// Waiting for <c>Ametrine</c>.
+	/// </summary>
+	AwaitAmetrine = 2,
+	/// <summary>
+	/// Waiting for <c>Petrichor</c>.
+	/// </summary>
+	AwaitPetrichor = 3,
+	/// <summary>
+	/// The baseline challenge. The step stays here after the ending.
+	/// </summary>
+	BaselineChallenge = 4,
 }
