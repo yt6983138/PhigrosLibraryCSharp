@@ -17,13 +17,16 @@
 			A C# implementation of PhigrosLibrary, allowing you to integrate Phigros login workflow and process your scores nicely.
 		</Description>
 		<Copyright>Copyright © 2026 yt6983138 aka static_void</Copyright>
-		<PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<PackageProjectUrl>https://github.com/yt6983138/PhigrosLibraryCSharp</PackageProjectUrl>
 		<RepositoryUrl>https://github.com/yt6983138/PhigrosLibraryCSharp</RepositoryUrl>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<PackageTags>client;web;api;rest;http;c#;.net;.netcore;library;phigros</PackageTags>
 
 		<BaseOutputPath>..\output\bin</BaseOutputPath>
-		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+		<GeneratePackageOnBuild Condition="'$(Configuration)'=='Release'">true</GeneratePackageOnBuild>
+		<IncludeSymbols>true</IncludeSymbols>
+		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
 		<Configurations>Debug;Release;AOTTesting</Configurations>
 	</PropertyGroup>
 
@@ -53,7 +56,7 @@
 	</UsingTask>
 
 	<Target Name="SetReleaseNotes" BeforeTargets="GenerateNuspec;Pack">
-		<ReadReleaseNotes FilePath="$(SolutionDir)/CHANGELOG.MD" Delimiter="&lt;RELEASE_NOTE_END&gt;">
+		<ReadReleaseNotes FilePath="$(MSBuildThisFileDirectory)../CHANGELOG.MD" Delimiter="&lt;RELEASE_NOTE_END&gt;">
 			<Output TaskParameter="Result" PropertyName="PackageReleaseNotes" />
 		</ReadReleaseNotes>
 	</Target>
