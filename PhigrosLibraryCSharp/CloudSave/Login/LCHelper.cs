@@ -1,5 +1,4 @@
-﻿using System.Net;
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -97,7 +96,7 @@ public static class LCHelper
 		CancellationToken ct = default)
 	{
 		string url = BuildUrl(path, queryParams!, withAPIVersion);
-		HttpRequestMessage request = new()
+		using HttpRequestMessage request = new()
 		{
 			RequestUri = new Uri(url),
 			Method = method,
@@ -114,27 +113,18 @@ public static class LCHelper
 			request.Content = requestContent;
 		}
 
-		HttpResponseMessage response;
-		if (TapTapHelper.Proxy is not null)
-		{
-			response = await TapTapHelper.Proxy(Client, request);
-		}
-		else
-		{
-			response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-		}
-		request.Dispose();
+		using HttpResponseMessage response = TapTapHelper.Proxy is not null
+			? await TapTapHelper.Proxy(Client, request, ct)
+			: await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
 
 		string resultString = await response.Content.ReadAsStringAsync(ct);
-		HttpStatusCode statusCode = response.StatusCode;
-		response.Dispose();
 
 		if (response.IsSuccessStatusCode)
 		{
 			TResponse ret = JsonSerializer.Deserialize(resultString, typeInfo).EnsureNotNull(resultString);
 			return ret;
 		}
-		throw new RequestException(resultString, statusCode, RequestException.FailingType.Unknown);
+		throw new RequestException(resultString, response.StatusCode, RequestException.FailingType.Unknown);
 	}
 	private static string BuildUrl(string path, Dictionary<string, string> queryParams, bool withAPIVersion)
 	{

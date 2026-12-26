@@ -357,5 +357,31 @@ public class SaveTest
 		}
 	}
 
+	[TestMethod]
+	public async Task TestRequestHandlerReceivesCancellationToken()
+	{
+		using CancellationTokenSource cts = new();
+		List<CancellationToken> received = [];
+		ExposedSave save = this.PrepareSave(out _);
+		save.RequestHandler = (_, _, ct) =>
+		{
+			received.Add(ct);
+			return Task.FromResult(HttpResponseMessage.CreateJson("""
+				{
+					"objectId": "obj_id",
+					"username": "user",
+					"createdAt": "2026-05-04T05:23:00Z",
+					"updatedAt": "2026-08-01T13:10:00Z",
+					"results": []
+				}
+				"""));
+		};
+
+		// no cached user id, so this requests the user info first
+		await save.GetSaveInfoFromCloudAsync(ct: cts.Token);
+
+		Assert.AreSequenceEqual([cts.Token, cts.Token], received);
+	}
+
 	// TODO: more tests for get save context
 }

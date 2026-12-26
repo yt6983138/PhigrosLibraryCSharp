@@ -206,7 +206,7 @@ public class Save : ISave
 	{
 		if (queries is null)
 		{
-			string userId = await this.GetUserObjectIdAsync();
+			string userId = await this.GetUserObjectIdAsync(ct);
 			queries = [new("where", $"{{\"user\":{{\"__type\":\"Pointer\",\"className\":\"_User\",\"objectId\":\"{userId}\"}}}}")];
 		}
 
@@ -273,15 +273,16 @@ public class Save : ISave
 	/// <remarks>
 	/// <see cref="GetPlayerInfoAsync(CancellationToken)"/> will also set the user object ID cache.
 	/// </remarks>
+	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>The user's object ID.</returns>
 	/// <exception cref="RequestException">The request failed.</exception>
-	public async ValueTask<string> GetUserObjectIdAsync()
+	public async ValueTask<string> GetUserObjectIdAsync(CancellationToken ct = default)
 	{
 		if (this._userObjectId is not null)
 			return this._userObjectId;
 
 		// the get player info will set the _userObjectId, so we can just call it and return the result
-		return (await this.GetPlayerInfoAsync()).ObjectId;
+		return (await this.GetPlayerInfoAsync(ct)).ObjectId;
 	}
 	/// <inheritdoc />
 	/// <remarks>

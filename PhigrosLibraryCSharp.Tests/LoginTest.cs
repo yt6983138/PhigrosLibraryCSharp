@@ -19,7 +19,7 @@ public class LoginTest
 	{
 		LCHelper.GetMD5HashHexString = (input, ct) => Task.FromResult("example_md5");
 	}
-	private Func<HttpClient, HttpRequestMessage, Task<HttpResponseMessage>> GetTapTapMockProxy(
+	private Func<HttpClient, HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> GetTapTapMockProxy(
 		HttpResponseMessage response,
 		Uri url,
 		HttpMethod method,
@@ -28,7 +28,7 @@ public class LoginTest
 	{
 		return Core;
 
-		async Task<HttpResponseMessage> Core(HttpClient client, HttpRequestMessage request)
+		async Task<HttpResponseMessage> Core(HttpClient client, HttpRequestMessage request, CancellationToken _)
 		{
 			Assert.AreEqual(method, request.Method);
 			Assert.AreEqual(url, request.RequestUri);
@@ -267,6 +267,33 @@ public class LoginTest
 			await TapTapHelper.CheckQRCodeResultAsync(qrCodeData));
 		Assert.AreEqual(RequestException.FailingType.Denied, ex.Failing);
 		Assert.AreEqual(HttpStatusCode.BadRequest, ex.StatusCode);
+	}
+
+	[TestMethod]
+	public async Task TestProxyReceivesCancellationToken()
+	{
+		using CancellationTokenSource cts = new();
+		List<CancellationToken> received = [];
+		TapTapHelper.Proxy = (_, _, ct) =>
+		{
+			received.Add(ct);
+			return Task.FromResult(HttpResponseMessage.CreateJson("""
+				{
+					"data": {
+						"device_code": "example_device_code",
+						"expires_in": 300,
+						"qrcode_url": "https://taptap.local/qr/example",
+						"interval": 5
+					},
+					"sessionToken": "lc_session_token"
+				}
+				"""));
+		};
+
+		await TapTapHelper.RequestLoginQRCodeAsync(ct: cts.Token);
+		await LCHelper.LoginAndGetTokenAsync(CreateTestAuthData(), ct: cts.Token);
+
+		Assert.AreSequenceEqual([cts.Token, cts.Token], received);
 	}
 
 	[TestMethod]

@@ -1,5 +1,4 @@
 ﻿using System.Data;
-using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
@@ -30,8 +29,9 @@ public static class TapTapHelper
 	/// <summary>
 	/// When on WASM, you may need to set this property to have cors disabled. (Browser limit)
 	/// Or, when you just want to use a proxy.
+	/// <see cref="LCHelper"/> uses it for its requests too.
 	/// </summary>
-	public static Func<HttpClient, HttpRequestMessage, Task<HttpResponseMessage>>? Proxy { get; set; }
+	public static Func<HttpClient, HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? Proxy { get; set; }
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
 	public static string ChinaWebHost { get; } = @"https://accounts.tapapis.cn";
 	public static string ChinaAccountHost { get; } = @"https://accounts.taptap.com";
@@ -259,7 +259,7 @@ public static class TapTapHelper
 			CancellationToken ct = default)
 	{
 		url = BuildUrl(url, queryParams);
-		HttpRequestMessage request = new()
+		using HttpRequestMessage request = new()
 		{
 			RequestUri = new Uri(url),
 			Method = method,
@@ -272,20 +272,11 @@ public static class TapTapHelper
 			FormUrlEncodedContent requestContent = new(data);
 			request.Content = requestContent;
 		}
-		HttpResponseMessage response;
-		if (Proxy is not null)
-		{
-			response = await Proxy(_client, request);
-		}
-		else
-		{
-			response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-		}
-		request.Dispose();
+		using HttpResponseMessage response = Proxy is not null
+			? await Proxy(_client, request, ct)
+			: await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
 
 		string resultString = await response.Content.ReadAsStringAsync(ct);
-		HttpStatusCode statusCode = response.StatusCode;
-		response.Dispose();
 
 		if (response.IsSuccessStatusCode)
 		{
@@ -301,7 +292,7 @@ public static class TapTapHelper
 			"" => FailingType.None,
 			_ => FailingType.Unknown
 		};
-		throw new RequestException(resultString, statusCode, type);
+		throw new RequestException(resultString, response.StatusCode, type);
 	}
 
 	private static string BuildUrl(string url, Dictionary<string, string>? queryParams)
