@@ -27,7 +27,7 @@ public static class LocalSaveHelper
 		160, 224, 59, 77, 174, 42, 245, 176, 200, 235, 187, 60, 131, 83, 153, 97,
 		23, 43, 4, 126, 186, 119, 214, 38, 225, 105, 20, 99, 85, 33, 12, 125
 	];
-	private static readonly byte[] invSBox =
+	private static readonly byte[] roundKeys =
 	[
 		98, 127, 241, 148, 33, 133, 224, 17, 200, 21, 232, 30, 99, 155, 154, 0, 0,
 		28, 118, 107, 130, 108, 41, 189, 150, 87, 133, 137, 241, 154, 111, 214,
@@ -95,17 +95,17 @@ public static class LocalSaveHelper
 		for (int e = 0; e < decodedCipherText.Length; e += 16)
 		{
 			byte[] block = decodedCipherText[e..(e + 16)];
-			AddRoundKey(ref block, invSBox[224..240]);
+			AddRoundKey(ref block, roundKeys[224..240]);
 			ShiftRows(ref block);
 			SubBytes(ref block);
 			for (int i = 208; i >= 16; i -= 16)
 			{
-				AddRoundKey(ref block, invSBox[i..(i + 16)]);
+				AddRoundKey(ref block, roundKeys[i..(i + 16)]);
 				MixColumns(ref block);
 				ShiftRows(ref block);
 				SubBytes(ref block);
 			}
-			AddRoundKey(ref block, invSBox[0..16]);
+			AddRoundKey(ref block, roundKeys[0..16]);
 			for (int j = 0; j < 16; j++) block[j] ^= state[j];
 			for (int t = 0; t < 16; t++) state[t] = decodedCipherText[e + t];
 			block.CopyTo(decrypted, e);
