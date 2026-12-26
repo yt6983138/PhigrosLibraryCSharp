@@ -48,7 +48,7 @@ public class LocalSaveTest
 	[DataRow("eSB6QJlXU1vwHjVx7kcpb4/jdk9o5j4Wiatn+jrJ+etI2KFMlPDyH8s7I8zM+qlW", "{\"s\":992580,\"a\":99.17559051513672,\"c\":1}")]
 	public void TestLocalSaveDecrypt(string base64, string expected)
 	{
-		Assert.AreEqual(expected, LocalSave.LocalSave.DecryptLocalSaveStringNew(base64));
+		Assert.AreEqual(expected, LocalSaveHelper.DecryptLocalSaveStringNew(base64));
 	}
 
 	[TestMethod]
