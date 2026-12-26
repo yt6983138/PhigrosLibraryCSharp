@@ -1,52 +1,40 @@
-﻿using System.Numerics;
-
-namespace PhigrosLibraryCSharp.CloudSave;
+﻿namespace PhigrosLibraryCSharp.CloudSave;
 
 /// <summary>
 /// Score with version-independent properties (no chart constant, name, and RKS)
 /// </summary>
-public class SongScore : IEquatable<SongScore>, IEqualityOperators<SongScore, SongScore, bool>
+public record class SongScore
 {
 	/// <summary>
-	/// The default empty score. Note: this returns a new value each time, changing the 
-	/// properties of this instance does not affect the default instance.
+	/// The default empty score. Note: this returns a new instance each time. Instances are immutable,
+	/// use a <see langword="with"/> expression to create a modified copy.
 	/// </summary>
 	public static SongScore Default => new(0, 0, "", Difficulty.EZ, ScoreStatus.False);
-
-	internal bool _isFc;
 
 	/// <summary>
 	/// Scores, 0 ~ 1000000
 	/// </summary>
-	public int Score { get; set; }
+	public int Score { get; init; }
 	/// <summary>
 	/// Accuracy, 0 ~ 100
 	/// </summary>
-	public float Accuracy { get; set; }
+	public float Accuracy { get; init; }
 	/// <summary>
 	/// ex. <c>Stasis.Maozon.0</c>
 	/// </summary>
-	public string Id { get; set; }
+	public string Id { get; init; }
 	/// <summary>
 	/// ex. AT
 	/// </summary>
-	public Difficulty Difficulty { get; set; }
+	public Difficulty Difficulty { get; init; }
 	/// <summary>
-	/// ex. ScoreStatus.A
+	/// The full combo flag stored in the save.
 	/// </summary>
-	public ScoreStatus Status
-	{
-		get => ScoreHelper.ParseStatus(this.Score, this.Accuracy, this._isFc);
-		set
-		{
-			if (value == ScoreStatus.Fc || (value == ScoreStatus.Phi && this.Score == 1000000 && this.Accuracy >= 100f))
-			{
-				this._isFc = true;
-				return;
-			}
-			this._isFc = false;
-		}
-	}
+	public bool IsFc { get; init; }
+	/// <summary>
+	/// ex. ScoreStatus.A. Computed from <see cref="Score"/>, <see cref="Accuracy"/> and <see cref="IsFc"/>.
+	/// </summary>
+	public ScoreStatus Status => ScoreHelper.ParseStatus(this.Score, this.Accuracy, this.IsFc);
 
 	/// <summary>
 	/// Constructs with raw scores.
@@ -55,7 +43,9 @@ public class SongScore : IEquatable<SongScore>, IEqualityOperators<SongScore, So
 	/// <param name="acc">Accuracy</param>
 	/// <param name="id">Song id, ex. <c>Stasis.Maozon.0</c></param>
 	/// <param name="difficulty">Difficulty id</param>
-	/// <param name="status">Score status</param>
+	/// <param name="status">Score status. It only decides <see cref="IsFc"/>: <see langword="true"/> for
+	/// <see cref="ScoreStatus.Fc"/>, or for <see cref="ScoreStatus.Phi"/> with a score of 1000000 and an
+	/// accuracy of 100 or more, otherwise <see langword="false"/>.</param>
 	public SongScore(
 		int score,
 		float acc,
@@ -66,7 +56,8 @@ public class SongScore : IEquatable<SongScore>, IEqualityOperators<SongScore, So
 		this.Score = score;
 		this.Accuracy = acc;
 		this.Id = id;
-		this.Status = status;
+		this.IsFc = status == ScoreStatus.Fc
+			|| (status == ScoreStatus.Phi && score == 1000000 && acc >= 100f);
 		this.Difficulty = difficulty;
 	}
 	/// <summary>
@@ -82,54 +73,7 @@ public class SongScore : IEquatable<SongScore>, IEqualityOperators<SongScore, So
 		this.Score = score;
 		this.Accuracy = acc;
 		this.Id = id;
-		this._isFc = isFc;
+		this.IsFc = isFc;
 		this.Difficulty = difficulty;
-	}
-
-	/// <inheritdoc/>
-	public override string ToString()
-	{
-		return $$"""
-			{
-				Score: {{this.Score}},
-				Accuracy: {{this.Accuracy}},
-				Id: {{this.Id}},
-				Difficulty: {{this.Difficulty}},
-				Status: {{this.Status}}
-			}
-			""";
-	}
-
-	/// <inheritdoc/>
-	public virtual bool Equals(SongScore? other)
-	{
-		if (other is null) return false;
-		return this.Score == other.Score
-			&& this.Accuracy == other.Accuracy
-			&& this.Id == other.Id
-			&& this.Difficulty == other.Difficulty
-			&& this._isFc == other._isFc;
-	}
-	/// <inheritdoc/>
-	public override bool Equals(object? obj)
-	{
-		return obj is SongScore score && this.Equals(score);
-	}
-	/// <inheritdoc/>
-	public override int GetHashCode()
-	{
-		return HashCode.Combine(this.Score, this.Accuracy, this.Id, this.Difficulty, this._isFc);
-	}
-
-	/// <inheritdoc/>
-	public static bool operator ==(SongScore? left, SongScore? right)
-	{
-		if (left is null) return right is null;
-		return left.Equals(right);
-	}
-	/// <inheritdoc/>
-	public static bool operator !=(SongScore? left, SongScore? right)
-	{
-		return !(left == right);
 	}
 }

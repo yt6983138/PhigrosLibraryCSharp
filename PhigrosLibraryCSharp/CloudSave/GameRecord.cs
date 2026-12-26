@@ -167,7 +167,7 @@ public class GameRecord : IPhigrosCustomSerialization<GameRecord>
 			foreach (SongScore score in group)
 			{
 				difficultyExistFlag |= (byte)(1 << (int)score.Difficulty);
-				if (score._isFc)
+				if (score.IsFc)
 					fullComboFlag |= (byte)(1 << (int)score.Difficulty);
 			}
 			writer.Write(difficultyExistFlag);
