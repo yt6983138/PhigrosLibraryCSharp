@@ -38,13 +38,4 @@ public static class ScoreHelper
 		if (score >= 0) { return ScoreStatus.False; }
 		return ScoreStatus.Bugged;
 	}
-	/// <summary>
-	/// Convert difficulty string to index, ex. EZ, HD, IN...
-	/// </summary>
-	/// <param name="diff">Difficulty string, ex EZ, HD, IN...</param>
-	/// <returns>A <see cref="byte"/> presenting the difficulty index.</returns>
-	public static byte DifficultyStringToIndex(string diff)
-	{
-		return (byte)(int)Enum.GetValues<Difficulty>().First(x => x.ToString().Equals(diff, StringComparison.OrdinalIgnoreCase));
-	}
 }
