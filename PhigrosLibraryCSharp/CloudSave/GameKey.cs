@@ -25,8 +25,11 @@ public class GameKey : IPhigrosCustomSerialization<GameKey>
 	}
 
 	/// <summary>
-	/// The version of the game key. Latest: 1.
+	/// The version of the game key. Latest: 3.
 	/// </summary>
+	/// <remarks>
+	/// Nodes are read for as long as data remains, and this value is not checked against the nodes present.
+	/// </remarks>
 	public byte Version { get; set; }
 
 	/// <summary>
@@ -59,7 +62,7 @@ public class GameKey : IPhigrosCustomSerialization<GameKey>
 			byte[] stringArray = ArrayPool<byte>.Shared.Rent(stringLength);
 			try
 			{
-				reader.Read(stringArray, 0, stringLength);
+				reader.ReadExactly(stringArray.AsSpan(0, stringLength));
 				string key = Encoding.UTF8.GetString(stringArray, 0, stringLength);
 				dict.Add(key, GameKeyFlag.FromReader(reader, 0));
 			}

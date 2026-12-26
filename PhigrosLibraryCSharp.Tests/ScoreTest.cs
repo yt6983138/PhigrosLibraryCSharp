@@ -8,7 +8,7 @@ public class ScoreTest
 	private static CompleteScore CreateCompleteScore(string id, Difficulty diff, int score, float acc, bool isFc = false)
 	{
 		SongScore s = new(score, acc, id, isFc, diff);
-		return new CompleteScore(s, DataModelTest._testConstantMap, DataModelTest._testNameMap);
+		return new GameRecord([s], 1).GetCompleteScores(DataModelTest._testConstantMap, DataModelTest._testNameMap).Single();
 	}
 
 	[TestMethod]
@@ -25,11 +25,7 @@ public class ScoreTest
 	public void TestCompleteScoreRksCalculation(double accuracy, double chartConstant, double expectedRks)
 	{
 		SongScore score = new(960000, (float)accuracy, "SongA.0", false, Difficulty.IN);
-		Dictionary<ChartConstantKey, float> constantMap = new()
-		{
-			{ new("SongA.0", Difficulty.IN), (float)chartConstant },
-		};
-		CompleteScore complete = new(score, constantMap, DataModelTest._testNameMap);
+		CompleteScore complete = new(score, (float)chartConstant, "Alpha");
 
 		Assert.AreEqual(expectedRks, complete.Rks, 0.0002);
 	}
@@ -49,28 +45,23 @@ public class ScoreTest
 	}
 
 	[TestMethod]
-	public void TestCompleteScoreNameOrDefaultFound()
+	public void TestCompleteScoreNameFound()
 	{
 		CompleteScore score = CreateCompleteScore("SongA.0", Difficulty.EZ, 950000, 95f);
 
-		Assert.AreEqual("Alpha", score.NameOrDefault);
+		Assert.AreEqual("Alpha", score.Name);
 	}
 
 	[TestMethod]
-	public void TestCompleteScoreNames()
+	public void TestCompleteScoreNameFallsBackToId()
 	{
-		CompleteScore unknown = CreateCompleteScore("Unknown.0", Difficulty.EZ, 950000, 95f);
-		CompleteScore known = CreateCompleteScore("SongA.0", Difficulty.EZ, 950000, 95f);
+		SongScore score = new(950000, 95f, "SongA.0", false, Difficulty.EZ);
 
-		Assert.AreEqual("Unknown.0", unknown.NameOrDefault);
-		Assert.AreEqual("Alpha", known.NameOrDefault);
-	}
+		CompleteScore complete = new GameRecord([score], 1)
+			.GetCompleteScores(DataModelTest._testConstantMap, new Dictionary<string, string>())
+			.Single();
 
-	[TestMethod]
-	public void TestCompleteScoreNameThrowsWhenNotFound()
-	{
-		CompleteScore score = CreateCompleteScore("Unknown.0", Difficulty.EZ, 950000, 95f);
-		Assert.Throws<KeyNotFoundException>(() => { _ = score.Name; });
+		Assert.AreEqual("SongA.0", complete.Name);
 	}
 
 	[TestMethod]
@@ -78,13 +69,6 @@ public class ScoreTest
 	{
 		CompleteScore score = CreateCompleteScore("SongA.0", Difficulty.IN, 950000, 95f);
 		Assert.AreEqual(15f, score.ChartConstant);
-	}
-
-	[TestMethod]
-	public void TestCompleteScoreChartConstantThrowsWhenNotFound()
-	{
-		CompleteScore score = CreateCompleteScore("Unknown.0", Difficulty.EZ, 950000, 95f);
-		Assert.Throws<KeyNotFoundException>(() => { _ = score.ChartConstant; });
 	}
 
 	[TestMethod]
@@ -128,6 +112,11 @@ public class ScoreTest
 
 		Assert.IsFalse(a.Equals(null));
 		Assert.IsFalse(a.Equals("not score"));
+		Assert.IsFalse(a == null);
+		Assert.IsTrue(a != null);
+		Assert.AreEqual(a, new CompleteScore(a.Score, a.ChartConstant, a.Name));
+		Assert.AreNotEqual(a, a with { ChartConstant = 11f });
+		Assert.AreNotEqual(a, a with { Name = "Other" });
 	}
 
 	[TestMethod]
@@ -147,8 +136,11 @@ public class ScoreTest
 		CompleteScore score = CompleteScore.Default;
 
 		Assert.AreEqual(0.0, score.Rks, 0.0001);
-		Assert.AreEqual("", score.NameOrDefault);
+		Assert.AreEqual("", score.Name);
 		Assert.AreEqual(0f, score.ChartConstant);
+		Assert.AreEqual(SongScore.Default, score.Score);
+		Assert.AreEqual(score, CompleteScore.Default);
+		Assert.AreEqual(score.GetHashCode(), CompleteScore.Default.GetHashCode());
 	}
 
 	[TestMethod]
@@ -179,18 +171,6 @@ public class ScoreTest
 		Assert.AreEqual(Difficulty.EZ, score.Difficulty);
 		Assert.AreEqual(ScoreStatus.False, score.Status);
 	}
-	[TestMethod]
-	public void TestSongScoreDefaultReturnsNewInstance()
-	{
-		SongScore first = SongScore.Default;
-		SongScore second = SongScore.Default;
-
-		Assert.AreNotSame(first, second);
-
-		first.Score = 999;
-		Assert.AreEqual(0, second.Score);
-	}
-
 	[TestMethod]
 	public void TestSongScoreConstructorWithStatus()
 	{
@@ -244,33 +224,25 @@ public class ScoreTest
 	}
 
 	[TestMethod]
-	public void TestSongScoreStatusSetter()
+	[DataRow(950000, 95.0, ScoreStatus.Fc, true)]
+	[DataRow(1000000, 100.0, ScoreStatus.Phi, true)]
+	[DataRow(999999, 100.0, ScoreStatus.Phi, false)]
+	[DataRow(1000000, 99.0, ScoreStatus.Phi, false)]
+	[DataRow(1000000, 100.0, ScoreStatus.Vu, false)]
+	public void TestSongScoreConstructorWithStatusSetsIsFc(int score, double accuracy, ScoreStatus status, bool expected)
 	{
-		SongScore score = new(950000, 95f, "Song.0", false, Difficulty.IN)
-		{
-			Status = ScoreStatus.Fc,
-		};
-		Assert.AreEqual(ScoreStatus.Fc, score.Status);
+		SongScore s = new(score, (float)accuracy, "Song.0", Difficulty.IN, status);
 
-		score.Score = 1000000;
-		score.Accuracy = 100f;
-		score.Status = ScoreStatus.Phi;
-		Assert.AreEqual(ScoreStatus.Phi, score.Status);
+		Assert.AreEqual(expected, s.IsFc);
+	}
 
-		// cant be phi since score and acc != full, silently ignored
-		score.Score = 999999;
-		score.Accuracy = 99f;
-		score.Status = ScoreStatus.Phi;
-		Assert.AreEqual(ScoreStatus.Vu, score.Status);
+	[TestMethod]
+	public void TestSongScoreWithRecomputesStatus()
+	{
+		SongScore score = new(950000, 95f, "Song.0", false, Difficulty.IN);
 
-		// removes fc
-		score.Status = ScoreStatus.Vu;
-		Assert.AreEqual(ScoreStatus.Vu, score.Status);
-
-		// fall back to parse score/acc directly
-		score.Score = 930000;
-		score.Accuracy = 98f;
-		score.Status = ScoreStatus.False;
+		Assert.AreEqual(ScoreStatus.Fc, (score with { IsFc = true }).Status);
+		Assert.AreEqual(ScoreStatus.Vu, (score with { Score = 960000 }).Status);
 		Assert.AreEqual(ScoreStatus.S, score.Status);
 	}
 

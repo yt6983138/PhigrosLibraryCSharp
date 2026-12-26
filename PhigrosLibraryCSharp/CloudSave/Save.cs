@@ -1,7 +1,7 @@
 ﻿using PhigrosLibraryCSharp.CloudSave.HttpModels;
 using PhigrosLibraryCSharp.CloudSave.Login;
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -17,30 +17,17 @@ public class Save : ISave
 	/// The address of Phigros' save server.
 	/// </summary>
 	public const string CloudServerAddress = @"https://rak3ffdi.cloud.tds1.tapapis.cn";
-	/// <summary>
-	/// The address of Phigros' save server (International)
-	/// </summary>
-	public const string InternationalCloudServerAddress = @"https://kviehlel.cloud.ap-sg.tapapis.com";
-	/// <summary>
-	/// Gets the cloud server address based on the endpoint.
-	/// </summary>
-	/// <param name="useChinaEndpoint">If <see langword="true"/>, returns the China endpoint; otherwise, returns the international endpoint.</param>
-	/// <returns>The cloud server address as a string.</returns>
-	public static string GetCloudServerAddress(bool useChinaEndpoint)
-		=> useChinaEndpoint ? CloudServerAddress : InternationalCloudServerAddress;
-
 	internal const string CloudMeAddress = @"/1.1/users/me";
 	internal const string CloudGameSaveAddress = @"/1.1/classes/_GameSave";
+	// The key and iv are the game's public constants, not secrets.
 	internal const string CloudAESKey = @"6Jaa0qVAJZuXkZCLiOa/Ax5tIZVu+taKUN1V1nqwkks=";
 	internal const string CloudAESIV = @"Kk/wisgNYwcAV8WVGMgyUw==";
 
 	internal static readonly byte[] Iv = Convert.FromBase64String(CloudAESIV);
 	internal static readonly byte[] Key = Convert.FromBase64String(CloudAESKey);
 
-	internal static string GetAddress(string address, bool useInternational)
-		=> (useInternational ? InternationalCloudServerAddress : CloudServerAddress) + address;
 	internal string GetAddress(string address)
-		=> GetAddress(address, this.IsInternational);
+		=> CloudServerAddress + address;
 	#endregion
 
 	#region Default implementations
@@ -94,10 +81,13 @@ public class Save : ISave
 	/// Do not dispose or replace this client unless you know what you are doing. If you need to intercept or proxy the requests, 
 	/// consider using the <see cref="RequestHandler"/> property instead.
 	/// </summary>
+	/// <remarks>
+	/// This is process-wide state and access to it is not synchronized. If you replace it, do so once before making requests.
+	/// </remarks>
 	public static HttpClient SharedClient { get; set; } = new(SocketsHttpHandler.CreateFromLifeTime(TimeSpan.FromMinutes(2)));
 
 	/// <summary>
-	/// Cached user object ID, to make subsequent calls to <see cref="GetUserObjectId"/> faster.
+	/// Cached user object ID, to make subsequent calls to <see cref="GetUserObjectIdAsync"/> faster.
 	/// </summary>
 	protected string? _userObjectId = null;
 
@@ -105,10 +95,6 @@ public class Save : ISave
 	/// The user's session token.
 	/// </summary>
 	public string SessionToken { get; private init; }
-	/// <summary>
-	/// Indicates whether the save is for the international server or not.
-	/// </summary>
-	public bool IsInternational { get; private init; }
 
 	/// <summary>
 	/// Custom request handler that can be used to intercept requests to the cloud server. 
@@ -131,17 +117,18 @@ public class Save : ISave
 	/// Initialize the helper. Warning: Only check token semantically, does NOT do a connect test.
 	/// </summary>
 	/// <param name="sessionToken">Session token gotten from .userdata or somewhere else like 
-	/// <see cref="LCHelper.LoginAndGetToken(LCCombinedAuthData, bool, bool, CancellationToken)"/>.</param>
-	/// <param name="isInternational">Use international server or not.</param>
+	/// <see cref="LCHelper.LoginAndGetTokenAsync(LCCombinedAuthData, bool, CancellationToken)"/>.</param>
+	/// <exception cref="ArgumentNullException">Thrown if the token is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentException">Thrown if the token format is invalid.</exception>
-	public Save(string sessionToken, bool isInternational)
+	public Save(string sessionToken)
 	{
+		ArgumentNullException.ThrowIfNull(sessionToken);
 		sessionToken = sessionToken.Trim();
-		this.IsInternational = isInternational;
-		this.SessionToken = sessionToken;
 
 		if (!IsSemanticallyValidToken(sessionToken))
 			throw new ArgumentException("Invalid token.", nameof(sessionToken));
+
+		this.SessionToken = sessionToken;
 	}
 
 	/// <summary>
@@ -149,34 +136,28 @@ public class Save : ISave
 	/// </summary>
 	/// <param name="sessionToken">The Phigros session token.</param>
 	/// <returns><see langword="true"/> if the token is semantically correct, otherwise <see langword="false"/>.</returns>
-	public static bool IsSemanticallyValidToken(string sessionToken)
+	public static bool IsSemanticallyValidToken([NotNullWhen(true)] string? sessionToken)
 	{
-		return sessionToken.Length == 25 &&
-			sessionToken.All(char.IsLetterOrDigit);
+		return sessionToken?.Length == 25 &&
+			sessionToken.All(char.IsAsciiLetterOrDigit);
 	}
 
-	private static string BuildQueryString(string url, ICollection<KeyValuePair<string, string>> queries)
-	{
-		if (queries.Count == 0)
-			return url;
-
-		StringBuilder sb = new(url);
-		if (url[^1] != '?')
-			sb.Append('?');
-
-		foreach (KeyValuePair<string, string> item in queries)
-		{
-			sb.Append(Uri.EscapeDataString(item.Key));
-			sb.Append('=');
-			sb.Append(Uri.EscapeDataString(item.Value));
-			sb.Append('&');
-		}
-
-		if (sb[^1] == '&')
-			sb.Length--;
-
-		return sb.ToString();
-	}
+	/// <summary>
+	/// Decrypt using Phigros' key and iv with the default AES implementation. Does not need a <see cref="Save"/> instance.
+	/// </summary>
+	/// <param name="data">The data to decrypt.</param>
+	/// <param name="ct">The cancellation token to cancel the operation.</param>
+	/// <returns>Decrypted data.</returns>
+	public static Task<byte[]> DecryptDefaultAsync(byte[] data, CancellationToken ct = default)
+		=> DecryptDefaultImplementation([.. Key], [.. Iv], data, ct);
+	/// <summary>
+	/// Encrypt using Phigros' key and iv with the default AES implementation. Does not need a <see cref="Save"/> instance.
+	/// </summary>
+	/// <param name="data">The data to encrypt.</param>
+	/// <param name="ct">The cancellation token to cancel the operation.</param>
+	/// <returns>Encrypted data.</returns>
+	public static Task<byte[]> EncryptDefaultAsync(byte[] data, CancellationToken ct = default)
+		=> EncryptDefaultImplementation([.. Key], [.. Iv], data, ct);
 
 	/// <inheritdoc/>
 	public virtual void Dispose()
@@ -194,8 +175,8 @@ public class Save : ISave
 	protected HttpRequestMessage CreateDefaultMessage(HttpMethod method, string address)
 	{
 		HttpRequestMessage message = new(method, address);
-		message.Headers.Add("X-LC-Id", this.IsInternational ? LCHelper.InternationalClientId : LCHelper.ClientId);
-		message.Headers.Add("X-LC-Key", this.IsInternational ? LCHelper.InternationalAppKey : LCHelper.AppKey);
+		message.Headers.Add("X-LC-Id", LCHelper.ClientId);
+		message.Headers.Add("X-LC-Key", LCHelper.AppKey);
 		message.Headers.Add("User-Agent", "LeanCloud-CSharp-SDK/1.0.3");
 		message.Headers.Add("Accept", "application/json");
 		message.Headers.Add("X-LC-Session", this.SessionToken);
@@ -221,19 +202,34 @@ public class Save : ISave
 	/// </param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns><see cref="SaveInfoContainer"/> containing all raw information.</returns>
-	public async Task<SaveInfoContainer> GetSaveInfoFromCloudAsync(ICollection<KeyValuePair<string, string>>? queries = null, CancellationToken ct = default)
+	/// <exception cref="RequestException">The request failed.</exception>
+	public async Task<SaveInfoContainer> GetSaveInfoFromCloudAsync(IReadOnlyCollection<KeyValuePair<string, string>>? queries = null, CancellationToken ct = default)
 	{
 		if (queries is null)
 		{
-			string userId = await this.GetUserObjectId();
-			queries = [new("where", $"{{\"user\":{{\"__type\":\"Pointer\",\"className\":\"_User\",\"objectId\":\"{userId}\"}}}}")];
+			string userId = await this.GetUserObjectIdAsync(ct);
+			JsonObject where = new()
+			{
+				["user"] = new JsonObject()
+				{
+					["__type"] = "Pointer",
+					["className"] = "_User",
+					["objectId"] = userId
+				}
+			};
+			queries = [new("where", where.ToJsonString())];
 		}
 
-		string address = BuildQueryString(this.GetAddress(CloudGameSaveAddress), queries);
+		string address = this.GetAddress(CloudGameSaveAddress);
+		if (queries.Count != 0)
+		{
+			using FormUrlEncodedContent queryContent = new(queries);
+			address = $"{address}?{await queryContent.ReadAsStringAsync(ct)}";
+		}
 
 		using HttpResponseMessage response = await this.GetAsync(address, ct);
 		string content = await response.Content.ReadAsStringAsync(ct);
-		if (!response.IsSuccessStatusCode) throw new HttpRequestException($"Failed to fetch: {content}", null, response.StatusCode);
+		if (!response.IsSuccessStatusCode) throw new RequestException($"Failed to fetch: {content}", response.StatusCode, RequestException.FailingType.Unknown);
 		SaveInfoContainer container = JsonSerializer.Deserialize(content, CloudSaveSerializationContext.Default.SaveInfoContainer);
 		return container;
 	}
@@ -243,10 +239,16 @@ public class Save : ISave
 	/// <param name="address">Address to make request to.</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns><see cref="byte"/> array of content.</returns>
+	/// <remarks>
+	/// The request carries the LeanCloud headers, including the session token, whatever the host of
+	/// <paramref name="address"/> is. Only pass trusted addresses, such as those returned by the save server.
+	/// </remarks>
+	/// <exception cref="RequestException">The request failed.</exception>
 	public async Task<byte[]> GetRawAddressAsync(string address, CancellationToken ct = default)
 	{
+		// Accepted risk: the URL comes from the save server and is trusted, so the session headers are sent to it on purpose.
 		using HttpResponseMessage response = await this.GetAsync(address, ct);
-		if (!response.IsSuccessStatusCode) throw new HttpRequestException($"Failed to fetch.", null, response.StatusCode);
+		if (!response.IsSuccessStatusCode) throw new RequestException($"Failed to fetch.", response.StatusCode, RequestException.FailingType.Unknown);
 		byte[] content = await response.Content.ReadAsByteArrayAsync(ct);
 
 		return content;
@@ -273,16 +275,16 @@ public class Save : ISave
 	/// <param name="data">The data to decrypt.</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>Decrypted data.</returns>
-	public Task<byte[]> Decrypt(byte[] data, CancellationToken ct = default)
-		=> this.Decryptor.Invoke(UtilityExtension.QuickCopy(Key), UtilityExtension.QuickCopy(Iv), data, ct);
+	public Task<byte[]> DecryptAsync(byte[] data, CancellationToken ct = default)
+		=> this.Decryptor.Invoke([.. Key], [.. Iv], data, ct);
 	/// <summary>
 	/// Encrypt using Phigros' key and iv.
 	/// </summary>
 	/// <param name="data">The data to encrypt.</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>Encrypted data.</returns>
-	public Task<byte[]> Encrypt(byte[] data, CancellationToken ct = default)
-		=> this.Encryptor.Invoke(UtilityExtension.QuickCopy(Key), UtilityExtension.QuickCopy(Iv), data, ct);
+	public Task<byte[]> EncryptAsync(byte[] data, CancellationToken ct = default)
+		=> this.Encryptor.Invoke([.. Key], [.. Iv], data, ct);
 	#endregion
 
 	/// <summary>
@@ -291,24 +293,27 @@ public class Save : ISave
 	/// <remarks>
 	/// <see cref="GetPlayerInfoAsync(CancellationToken)"/> will also set the user object ID cache.
 	/// </remarks>
+	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>The user's object ID.</returns>
-	public async ValueTask<string> GetUserObjectId()
+	/// <exception cref="RequestException">The request failed.</exception>
+	public async ValueTask<string> GetUserObjectIdAsync(CancellationToken ct = default)
 	{
 		if (this._userObjectId is not null)
 			return this._userObjectId;
 
 		// the get player info will set the _userObjectId, so we can just call it and return the result
-		return (await this.GetPlayerInfoAsync()).ObjectId;
+		return (await this.GetPlayerInfoAsync(ct)).ObjectId;
 	}
 	/// <inheritdoc />
 	/// <remarks>
-	/// This method will set the user object ID cache, so subsequent calls to <see cref="GetUserObjectId"/> will be faster.
+	/// This method will set the user object ID cache, so subsequent calls to <see cref="GetUserObjectIdAsync"/> will be faster.
 	/// </remarks>
+	/// <exception cref="RequestException">The request failed.</exception>
 	public async Task<PlayerInfo> GetPlayerInfoAsync(CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await this.GetAsync(this.GetAddress(CloudMeAddress), ct);
 		string content = await response.Content.ReadAsStringAsync(ct);
-		if (!response.IsSuccessStatusCode) throw new HttpRequestException($"Failed to fetch: {content}", null, response.StatusCode);
+		if (!response.IsSuccessStatusCode) throw new RequestException($"Failed to fetch: {content}", response.StatusCode, RequestException.FailingType.Unknown);
 		JsonNode node = JsonNode.Parse(content).EnsureNotNull(content);
 
 		string objectId = node["objectId"].EnsureNotNull(content).GetValue<string>();
@@ -334,13 +339,13 @@ public class Save : ISave
 	/// Retrieves the save for the specified index.
 	/// </summary>
 	/// <param name="index">The index of the save to retrieve.</param>
-	/// <param name="queries"><inheritdoc cref="GetSaveInfoFromCloudAsync(ICollection{KeyValuePair{string, string}}?, CancellationToken)"/></param>
+	/// <param name="queries"><inheritdoc cref="GetSaveInfoFromCloudAsync(IReadOnlyCollection{KeyValuePair{string, string}}?, CancellationToken)"/></param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>A <see cref="SaveContext"/> object containing the save data.</returns>
 	/// <exception cref="MaxValueArgumentOutOfRangeException">
 	/// Thrown if the specified index is out of range.
 	/// </exception>
-	public async Task<SaveContext> GetSaveContextAsync(int index, ICollection<KeyValuePair<string, string>>? queries = null, CancellationToken ct = default)
+	public async Task<SaveContext> GetSaveContextAsync(int index, IReadOnlyCollection<KeyValuePair<string, string>>? queries = null, CancellationToken ct = default)
 	{
 		List<SaveInfo> rawSaves = (await this.GetSaveInfoFromCloudAsync(queries, ct)).Results;
 		if (index < 0 || index >= rawSaves.Count)
@@ -360,6 +365,6 @@ public class Save : ISave
 		SimplifiedSaveInfo simplifiedSave = rawSave.Simplify();
 		byte[] rawZip = await this.GetSaveZipAsync(simplifiedSave, ct);
 
-		return await SaveContext.FromZipAsync(rawZip, rawSave, this.Decrypt, ct);
+		return await SaveContext.FromZipAsync(rawZip, rawSave, this.DecryptAsync, ct);
 	}
 }

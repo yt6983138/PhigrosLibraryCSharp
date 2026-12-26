@@ -5,9 +5,9 @@
 /// </summary>
 public class CompleteQRCodeData
 {
-	internal CompleteQRCodeData(PartialTapTapQRCodeData code, string deviceID)
+	internal CompleteQRCodeData(PartialTapTapQRCodeData code, string deviceId)
 	{
-		this.DeviceID = deviceID;
+		this.DeviceId = deviceId;
 		this.DeviceCode = code.Data.DeviceCode;
 		this.ExpiresInSeconds = code.Data.ExpiresIn;
 		this.Url = code.Data.Url;
@@ -22,7 +22,7 @@ public class CompleteQRCodeData
 	/// <summary>
 	/// Random device GUID.
 	/// </summary>
-	public string DeviceID { get; init; }
+	public string DeviceId { get; init; }
 	/// <summary>
 	/// [Unknown]
 	/// </summary>

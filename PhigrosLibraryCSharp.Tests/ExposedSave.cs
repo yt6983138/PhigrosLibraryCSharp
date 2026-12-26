@@ -3,7 +3,7 @@
 namespace PhigrosLibraryCSharp.Tests;
 public class ExposedSave : Save
 {
-	public ExposedSave(string sessionToken, bool isInternational) : base(sessionToken, isInternational)
+	public ExposedSave(string sessionToken) : base(sessionToken)
 	{
 	}
 

@@ -15,14 +15,27 @@ public class SaveIntegrationTest
 	}
 	private static void Dump(SaveContext.Entry entry, [CallerArgumentExpression(nameof(entry))] string name = "")
 	{
-		using Stream stream = File.OpenWrite($"TestData/{name}.bin");
+		using Stream stream = File.OpenWrite(GetTestDataPath($"{name}.bin"));
 		stream.WriteByte(entry.ObjectVersion);
 		stream.Write(entry.Data);
 	}
 	private static void Dump(byte[] data, [CallerArgumentExpression(nameof(data))] string name = "")
 	{
-		using Stream stream = File.OpenWrite($"TestData/{name}.bin");
+		using Stream stream = File.OpenWrite(GetTestDataPath($"{name}.bin"));
 		stream.Write(data);
+	}
+	private static string GetTestDataPath(string fileName)
+	{
+		string directory = Path.Combine(AppContext.BaseDirectory, "TestData");
+		Directory.CreateDirectory(directory);
+		return Path.Combine(directory, fileName);
+	}
+	private static string GetToken()
+	{
+		string? token = Environment.GetEnvironmentVariable("PHIGROS_TEST_TOKEN");
+		if (string.IsNullOrWhiteSpace(token))
+			Assert.Inconclusive("Set the PHIGROS_TEST_TOKEN environment variable to run this test.");
+		return token;
 	}
 
 	[TestMethod]
@@ -38,20 +51,20 @@ public class SaveIntegrationTest
 	[TestMethod]
 	public async Task TestSaveToZip()
 	{
-		Save save = new(Secret.Token, false);
+		Save save = new(GetToken());
 
 		SaveInfo saveInfo = (await save.GetSaveInfoFromCloudAsync()).Results[0];
 		byte[] rawZip = await save.GetSaveZipAsync(saveInfo.Simplify());
-		SaveContext ctx = await SaveContext.FromZipAsync(rawZip, saveInfo, save.Decrypt);
+		SaveContext ctx = await SaveContext.FromZipAsync(rawZip, saveInfo, save.DecryptAsync);
 
-		using FileStream rawZipStream = File.Open("TestData/raw.zip", FileMode.Create, FileAccess.ReadWrite);
+		using FileStream rawZipStream = File.Open(GetTestDataPath("raw.zip"), FileMode.Create, FileAccess.ReadWrite);
 		await rawZipStream.WriteAsync(rawZip);
 
-		using FileStream zip = File.Open("TestData/save.zip", FileMode.Create, FileAccess.ReadWrite);
-		await ctx.SaveToStreamAsync(zip, save.Encrypt);
+		using FileStream zip = File.Open(GetTestDataPath("save.zip"), FileMode.Create, FileAccess.ReadWrite);
+		await ctx.SaveToStreamAsync(zip, save.EncryptAsync);
 		zip.Seek(0, SeekOrigin.Begin);
 
-		SaveContext ctx2 = await SaveContext.FromZipAsync(zip, saveInfo, save.Decrypt);
+		SaveContext ctx2 = await SaveContext.FromZipAsync(zip, saveInfo, save.DecryptAsync);
 
 		AssertSame(ctx.DecryptedGameProgress, ctx2.DecryptedGameProgress);
 		AssertSame(ctx.DecryptedGameSettings, ctx2.DecryptedGameSettings);
@@ -63,7 +76,7 @@ public class SaveIntegrationTest
 	[TestMethod]
 	public async Task TestSerialization()
 	{
-		Save save = new(Secret.Token, false);
+		Save save = new(GetToken());
 		SaveContext ctx = await save.GetSaveContextAsync(0);
 
 		GameProgress progress = ctx.ReadGameProgress();

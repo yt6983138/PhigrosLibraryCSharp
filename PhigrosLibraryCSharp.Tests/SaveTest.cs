@@ -2,14 +2,14 @@
 using PhigrosLibraryCSharp.CloudSave.HttpModels;
 using PhigrosLibraryCSharp.CloudSave.Login;
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
+using System.Net;
 
 namespace PhigrosLibraryCSharp.Tests;
 
 [TestClass]
 public class SaveTest
 {
-	private record class SaveCredentials(string Token, bool IsInternational);
+	private record class SaveCredentials(string Token);
 
 	private Func<Save, HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> GetMockHandler(
 		SaveCredentials cred,
@@ -21,8 +21,8 @@ public class SaveTest
 		{
 			Assert.AreEqual(expectedMessage.Method, request.Method);
 			Assert.AreEqual(expectedMessage.RequestUri, request.RequestUri);
-			Assert.AreSequenceEqual(expectedMessage.Headers.GetValues("X-LC-Id"), [cred.IsInternational ? LCHelper.InternationalClientId : LCHelper.ClientId]);
-			Assert.AreSequenceEqual(expectedMessage.Headers.GetValues("X-LC-Key"), [cred.IsInternational ? LCHelper.InternationalAppKey : LCHelper.AppKey]);
+			Assert.AreSequenceEqual(expectedMessage.Headers.GetValues("X-LC-Id"), [LCHelper.ClientId]);
+			Assert.AreSequenceEqual(expectedMessage.Headers.GetValues("X-LC-Key"), [LCHelper.AppKey]);
 			Assert.AreSequenceEqual(expectedMessage.Headers.GetValues("X-LC-Session"), [cred.Token]);
 			// ua is important to not trigger anti bot measures
 			Assert.AreSequenceEqual(expectedMessage.Headers.GetValues("User-Agent"), ["LeanCloud-CSharp-SDK/1.0.3"]);
@@ -43,13 +43,12 @@ public class SaveTest
 	private ExposedSave PrepareSave(out SaveCredentials creds)
 	{
 		string tokenString = new("testToken1234567890abcdef");
-		bool isInternational = true;
 
-		creds = new(tokenString, isInternational);
+		creds = new(tokenString);
 
 		// to stop the compiler from complaining about the closure capturing out var
 		SaveCredentials credClone = creds;
-		return new(tokenString, isInternational);
+		return new(tokenString);
 	}
 
 	[DataRow("cGhpZ3JvcyBvLw==", "2xn+1g7UNjkrRmEO7Cw/oA==")]
@@ -61,9 +60,9 @@ public class SaveTest
 		byte[] realInput = Convert.FromBase64String(input);
 		byte[] realExpected = Convert.FromBase64String(expected);
 
-		byte[] encrypted = await save.Encrypt(realInput);
+		byte[] encrypted = await save.EncryptAsync(realInput);
 		Assert.AreSequenceEqual(realExpected, encrypted);
-		byte[] decrypted = await save.Decrypt(encrypted);
+		byte[] decrypted = await save.DecryptAsync(encrypted);
 		Assert.AreSequenceEqual(realInput, decrypted);
 	}
 
@@ -76,10 +75,25 @@ public class SaveTest
 		byte[] realInput = Convert.FromBase64String(input);
 		byte[] realExpected = Convert.FromBase64String(expected);
 
-		byte[] decrypted = await save.Decrypt(realInput);
+		byte[] decrypted = await save.DecryptAsync(realInput);
 		Assert.AreSequenceEqual(realExpected, decrypted);
-		byte[] encrypted = await save.Encrypt(decrypted);
+		byte[] encrypted = await save.EncryptAsync(decrypted);
 		Assert.AreSequenceEqual(realInput, encrypted);
+	}
+
+	[TestMethod]
+	public void TestConstructorNullToken()
+	{
+		Assert.ThrowsExactly<ArgumentNullException>(() => new Save(null!));
+	}
+
+	[DataRow("")]
+	[DataRow("tooShort")]
+	[DataRow("some@sus#symbols!=)()*&&#")]
+	[TestMethod]
+	public void TestConstructorInvalidToken(string token)
+	{
+		Assert.ThrowsExactly<ArgumentException>(() => new Save(token));
 	}
 
 	[TestMethod]
@@ -89,6 +103,10 @@ public class SaveTest
 		Assert.IsFalse(Save.IsSemanticallyValidToken("too1loooooooooooooooooooog"));
 		Assert.IsFalse(Save.IsSemanticallyValidToken("too1shoooooooooooooooort"));
 		Assert.IsFalse(Save.IsSemanticallyValidToken("some@sus#symbols!=)()*&&#"));
+		Assert.IsFalse(Save.IsSemanticallyValidToken(null));
+		// non-ASCII letter (U+00E9) and digit (U+0661), 25 chars each
+		Assert.IsFalse(Save.IsSemanticallyValidToken("\u00e9ullyValidTokenTokenToken"));
+		Assert.IsFalse(Save.IsSemanticallyValidToken("\u0661234567890123456789012345"));
 
 		Assert.IsTrue(Save.IsSemanticallyValidToken("FullyValidTokenTokenToken"));
 		Assert.IsTrue(Save.IsSemanticallyValidToken("1234567890123456789012345"));
@@ -107,8 +125,8 @@ public class SaveTest
 		Uri realUrl = new(url);
 
 		HttpRequestMessage request = save.CreateDefaultRequest(realMethod, url);
-		Assert.AreSequenceEqual(request.Headers.GetValues("X-LC-Id"), [creds.IsInternational ? LCHelper.InternationalClientId : LCHelper.ClientId]);
-		Assert.AreSequenceEqual(request.Headers.GetValues("X-LC-Key"), [creds.IsInternational ? LCHelper.InternationalAppKey : LCHelper.AppKey]);
+		Assert.AreSequenceEqual(request.Headers.GetValues("X-LC-Id"), [LCHelper.ClientId]);
+		Assert.AreSequenceEqual(request.Headers.GetValues("X-LC-Key"), [LCHelper.AppKey]);
 		Assert.AreSequenceEqual(request.Headers.GetValues("X-LC-Session"), [creds.Token]);
 		Assert.AreSequenceEqual(request.Headers.GetValues("Accept"), ["application/json"]);
 		Assert.AreSequenceEqual(request.Headers.GetValues("User-Agent"), ["LeanCloud-CSharp-SDK/1.0.3"]);
@@ -121,7 +139,7 @@ public class SaveTest
 	{
 		ExposedSave save = this.PrepareSave(out SaveCredentials? creds);
 		// default message already tested, so we can just trust it
-		HttpRequestMessage expected = save.CreateDefaultRequest(HttpMethod.Get, Save.GetAddress(Save.CloudMeAddress, creds.IsInternational));
+		HttpRequestMessage expected = save.CreateDefaultRequest(HttpMethod.Get, save.GetAddress(Save.CloudMeAddress));
 
 		// bruh json colorization doesn't work with interpolated raw string literal
 		save.RequestHandler = this.GetMockHandler(creds, expected, HttpResponseMessage.CreateJson($$"""
@@ -163,7 +181,7 @@ public class SaveTest
 	{
 		string expected = "testObjectId";
 		ExposedSave save = this.PrepareGetPlayerInfoSave(expected, "test nick name", "testUsername", DateTime.Parse("2026/05/04 05:23"), DateTime.Parse("2026/08/01 13:10"));
-		string objectId = await save.GetUserObjectId();
+		string objectId = await save.GetUserObjectIdAsync();
 
 		Assert.AreEqual(expected, objectId);
 		Assert.AreEqual(expected, save.CachedUserId);
@@ -176,12 +194,12 @@ public class SaveTest
 		await save.GetPlayerInfoAsync();
 
 		save.RequestHandler = (_, _, _) => throw new InvalidOperationException("Request handler should not be called when user object id is cached");
-		string objectId = await save.GetUserObjectId();
+		string objectId = await save.GetUserObjectIdAsync();
 
 		Assert.AreEqual(expected, objectId);
 	}
 
-	private ExposedSave PrepareGetSaveInfoSave(string userObjectId, Dictionary<string, string> queries, [StringSyntax(StringSyntaxAttribute.Json)] string? response = null)
+	private ExposedSave PrepareGetSaveInfoSave(string userObjectId, IReadOnlyCollection<KeyValuePair<string, string>> queries, [StringSyntax(StringSyntaxAttribute.Json)] string? response = null)
 	{
 		response ??= """
 			{
@@ -241,18 +259,26 @@ public class SaveTest
 			""".Replace("{{userid}}", userObjectId); // sorry but i dont wanna lose colorization
 
 		ExposedSave save = this.PrepareSave(out SaveCredentials? creds);
-		UriBuilder uriBuilder = new(Save.GetAddress(Save.CloudGameSaveAddress, creds.IsInternational));
-		StringBuilder builder = new();
-		foreach (KeyValuePair<string, string> item in queries)
+		// the query is compared as decoded pairs here, so the mock handler only gets the address without it
+		HttpRequestMessage expected = save.CreateDefaultRequest(HttpMethod.Get, save.GetAddress(Save.CloudGameSaveAddress));
+		Func<Save, HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> mockHandler =
+			this.GetMockHandler(creds, expected, HttpResponseMessage.CreateJson(response));
+		save.RequestHandler = (sender, request, ct) =>
 		{
-			builder.Append($"{item.Key}={Uri.EscapeDataString(item.Value)}&");
-		}
-		builder.Length--; // remove the last '&'
+			Uri requestUri = request.RequestUri!;
+			Assert.AreEqual(queries.Count != 0, requestUri.OriginalString.Contains('?'));
 
-		uriBuilder.Query = builder.ToString();
+			IEnumerable<KeyValuePair<string, string>> actual = requestUri.Query
+				.TrimStart('?')
+				.Split('&', StringSplitOptions.RemoveEmptyEntries)
+				.Select(x => x.Split('=', 2))
+				.Select(x => new KeyValuePair<string, string>(WebUtility.UrlDecode(x[0]), WebUtility.UrlDecode(x[1])));
+			Assert.AreSequenceEqual(queries, actual);
 
-		HttpRequestMessage expected = save.CreateDefaultRequest(HttpMethod.Get, uriBuilder.ToString());
-		save.RequestHandler = this.GetMockHandler(creds, expected, HttpResponseMessage.CreateJson(response));
+			request.RequestUri = new(requestUri.GetLeftPart(UriPartial.Path));
+			return mockHandler(sender, request, ct);
+		};
+
 		save.CachedUserId = userObjectId;
 		return save;
 	}
@@ -261,7 +287,7 @@ public class SaveTest
 	{
 		string objectId = "testing object id";
 		ExposedSave save = this.PrepareGetSaveInfoSave(objectId,
-			new() { ["where"] = $"{{\"user\":{{\"__type\":\"Pointer\",\"className\":\"_User\",\"objectId\":\"{objectId}\"}}}}" });
+			new Dictionary<string, string>() { ["where"] = $"{{\"user\":{{\"__type\":\"Pointer\",\"className\":\"_User\",\"objectId\":\"{objectId}\"}}}}" });
 
 		SaveInfoContainer container = await save.GetSaveInfoFromCloudAsync();
 
@@ -284,6 +310,34 @@ public class SaveTest
 
 		SaveInfoContainer container = await save.GetSaveInfoFromCloudAsync(queries);
 		// skip asserting the content of the container, only tests the query construction and request sending
+	}
+
+	[TestMethod]
+	public async Task TestGetSaveInfoRepeatedQueryKey()
+	{
+		List<KeyValuePair<string, string>> queries = [new("order", "-createdAt"), new("limit", "10"), new("order", "updatedAt"), new("Limit", "20"), new("limit", "30")];
+		ExposedSave save = this.PrepareGetSaveInfoSave("obj_id", queries);
+
+		await save.GetSaveInfoFromCloudAsync(queries);
+	}
+	[TestMethod]
+	public async Task TestGetSaveInfoReservedCharacterQuery()
+	{
+		Dictionary<string, string> queries = new()
+		{
+			["a&b=c+d e"] = "f&g=h+i j",
+			["\u00e9"] = "\u4e2d\u6587 %20#?",
+		};
+		ExposedSave save = this.PrepareGetSaveInfoSave("obj_id", queries);
+
+		await save.GetSaveInfoFromCloudAsync(queries);
+	}
+	[TestMethod]
+	public async Task TestGetSaveInfoEmptyQuery()
+	{
+		ExposedSave save = this.PrepareGetSaveInfoSave("obj_id", []);
+
+		await save.GetSaveInfoFromCloudAsync([]);
 	}
 
 	private ExposedSave PrepareGetRawSave(string url, out byte[] data)
@@ -316,7 +370,7 @@ public class SaveTest
 		ExposedSave save = this.PrepareGetRawSave(url, out byte[]? data);
 		Assert.AreSequenceEqual(data, await save.GetSaveZipAsync(new SimplifiedSaveInfo()
 		{
-			CreationDate = DateTime.Parse("2025/04/02 16:00"),
+			CreationTime = DateTime.Parse("2025/04/02 16:00"),
 			ModificationTime = DateTime.Parse("2025/04/03 12:00"),
 			Summary = "this shouldn't care about summary",
 			GameSave = new() { Url = url }
@@ -328,13 +382,82 @@ public class SaveTest
 	{
 		string objectId = "testing object id";
 		ExposedSave save = this.PrepareGetSaveInfoSave(objectId,
-			new() { ["where"] = $"{{\"user\":{{\"__type\":\"Pointer\",\"className\":\"_User\",\"objectId\":\"{objectId}\"}}}}" });
+			new Dictionary<string, string>() { ["where"] = $"{{\"user\":{{\"__type\":\"Pointer\",\"className\":\"_User\",\"objectId\":\"{objectId}\"}}}}" });
 
 		MaxValueArgumentOutOfRangeException ex = await Assert.ThrowsAsync<MaxValueArgumentOutOfRangeException>(async () =>
 		{
 			await save.GetSaveContextAsync(20);
 		});
 		Assert.AreEqual(2, ex.MaxValue);
+		Assert.AreEqual(20, ex.ActualValue);
+		Assert.AreEqual("index", ex.ParamName);
+		Assert.Contains("(max value: 2).", ex.Message);
+		Assert.Contains("20", ex.Message);
+	}
+
+	[TestMethod]
+	public async Task TestGetSaveContext()
+	{
+		string objectId = "testing object id";
+		ExposedSave save = this.PrepareGetSaveInfoSave(objectId,
+			new Dictionary<string, string>() { ["where"] = $"{{\"user\":{{\"__type\":\"Pointer\",\"className\":\"_User\",\"objectId\":\"{objectId}\"}}}}" });
+		byte[] zip = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "CloudSaveExample1.zip"));
+		Func<Save, HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> saveInfoHandler = save.RequestHandler;
+		save.RequestHandler = (sender, request, ct) => request.RequestUri == new Uri("https://phigros.test/1")
+			? Task.FromResult(new HttpResponseMessage() { Content = new ByteArrayContent(zip) })
+			: saveInfoHandler(sender, request, ct);
+
+		SaveContext context = await save.GetSaveContextAsync(0);
+
+		Assert.AreEqual(DateTime.Parse("2026-06-08T06:34:28.393Z").ToUniversalTime(), context.ModificationTimeUtc.ToUniversalTime());
+		Assert.IsNotNull(context.ReadSummary());
+		Assert.IsNotNull(context.ReadGameRecord());
+	}
+
+	[TestMethod]
+	public async Task TestFailedRequestsThrow()
+	{
+		ExposedSave save = this.PrepareSave(out _);
+		save.RequestHandler = (_, _, _) => Task.FromResult(HttpResponseMessage.CreateJson("{}", HttpStatusCode.Unauthorized));
+
+		Func<Task>[] requests =
+		[
+			() => save.GetPlayerInfoAsync(),
+			() => save.GetSaveInfoFromCloudAsync([]),
+			() => save.GetRawAddressAsync("https://phigros.local/fail"),
+		];
+		foreach (Func<Task> request in requests)
+		{
+			RequestException ex = await Assert.ThrowsExactlyAsync<RequestException>(request);
+			Assert.AreEqual(RequestException.FailingType.Unknown, ex.Failing);
+			Assert.AreEqual(HttpStatusCode.Unauthorized, ex.StatusCode);
+		}
+	}
+
+	[TestMethod]
+	public async Task TestRequestHandlerReceivesCancellationToken()
+	{
+		using CancellationTokenSource cts = new();
+		List<CancellationToken> received = [];
+		ExposedSave save = this.PrepareSave(out _);
+		save.RequestHandler = (_, _, ct) =>
+		{
+			received.Add(ct);
+			return Task.FromResult(HttpResponseMessage.CreateJson("""
+				{
+					"objectId": "obj_id",
+					"username": "user",
+					"createdAt": "2026-05-04T05:23:00Z",
+					"updatedAt": "2026-08-01T13:10:00Z",
+					"results": []
+				}
+				"""));
+		};
+
+		// no cached user id, so this requests the user info first
+		await save.GetSaveInfoFromCloudAsync(ct: cts.Token);
+
+		Assert.AreSequenceEqual([cts.Token, cts.Token], received);
 	}
 
 	// TODO: more tests for get save context

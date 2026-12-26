@@ -12,14 +12,14 @@ These conventions describe the existing code. Apply them to new and changed code
 - `this.` on instance members, not on static ones.
 - `#region` blocks group related members in larger types.
 - PascalCase types and members, `I` prefix for interfaces, camelCase parameters and locals. Private fields are often `_camelCase`, but not everywhere.
-- The projects target .NET 10. The library and tests use `LangVersion` `preview`; extension blocks and records are in use.
+- The projects target .NET 10. The tests use `LangVersion` `preview`; extension blocks and records are in use.
 
 ## Public API
 
 - Give every public member XML docs; use `<inheritdoc/>` where it fits. Parts of `TapTapHelper.cs` and `SaveInfo.cs` suppress `CS1591` today; do not add more suppressions.
 - Nullable is enabled. Use `EnsureNotNull` where a value must not be null.
-- New asynchronous methods should take an optional `CancellationToken ct = default` last and pass it on. Gaps exist (`Save.GetUserObjectId` takes no token, nor does the `TapTapHelper.Proxy` delegate). The `Async` suffix is not used consistently. The library does not use `ConfigureAwait`.
-- Throw specific exception types: `HttpRequestException` with the status code for failed cloud-save and LeanCloud login (`LCHelper`) requests, `RequestException` for `TapTapHelper` requests, and `ArgumentException` and its subclasses for bad input.
+- Public asynchronous methods end in `Async` and take an optional `CancellationToken ct = default` last; pass it on. The library does not use `ConfigureAwait`.
+- Throw specific exception types: `RequestException` (an `HttpRequestException` with the status code) for failed `TapTapHelper`, LeanCloud login (`LCHelper`) and cloud-save requests, and `ArgumentException` and its subclasses for bad input.
 - Some platforms (such as WASM) lack AES, MD5 or full `HttpClient` support. Keep the replaceable delegates (`Decryptor`, `Encryptor`, `RequestHandler`, `GetMD5HashHexString`, `Proxy`) working.
 - `HttpClient` instances are long-lived and static, created with a pooled connection lifetime.
 

@@ -19,22 +19,22 @@ public class PartialTapTapQRCodeData
 	/// </summary>
 	public class QRCodeData
 	{
-		/// <inheritdoc cref="CompleteQRCodeData.DeviceCode"/>/>
+		/// <inheritdoc cref="CompleteQRCodeData.DeviceCode"/>
 		[JsonInclude]
 		[JsonPropertyName("device_code")]
 		public string DeviceCode { get; set; }
 
-		/// <inheritdoc cref="CompleteQRCodeData.ExpiresInSeconds"/>/>
+		/// <inheritdoc cref="CompleteQRCodeData.ExpiresInSeconds"/>
 		[JsonInclude]
 		[JsonPropertyName("expires_in")]
 		public int ExpiresIn { get; set; }
 
-		/// <inheritdoc cref="CompleteQRCodeData.Url"/>/>
+		/// <inheritdoc cref="CompleteQRCodeData.Url"/>
 		[JsonInclude]
 		[JsonPropertyName("qrcode_url")]
 		public string Url { get; set; }
 
-		/// <inheritdoc cref="CompleteQRCodeData.Interval"/>/>
+		/// <inheritdoc cref="CompleteQRCodeData.Interval"/>
 		[JsonInclude]
 		[JsonPropertyName("interval")]
 		public int Interval { get; set; }

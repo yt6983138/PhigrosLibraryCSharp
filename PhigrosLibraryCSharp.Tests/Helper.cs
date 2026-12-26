@@ -73,13 +73,3 @@ internal static class Helper
 		}
 	}
 }
-
-[TestClass]
-public class Initializer
-{
-	[AssemblyInitialize]
-	public static void AssemblyInit(TestContext testContext)
-	{
-		Environment.CurrentDirectory = Path.Combine(Environment.CurrentDirectory, "..", "..", "..");
-	}
-}

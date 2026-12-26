@@ -1,4 +1,5 @@
 ﻿using PhigrosLibraryCSharp;
+using System.Buffers.Binary;
 
 namespace PhigrosLibraryCSharp.CloudSave;
 
@@ -34,10 +35,19 @@ public class GameRecord : IPhigrosCustomSerialization<GameRecord>
 	/// </summary>
 	/// <param name="constantMap">Map to get chart constant from.</param>
 	/// <param name="nameMap">Map to get name from.</param>
-	/// <returns></returns>
+	/// <returns>The complete scores, built lazily in the order of <see cref="Records"/>. 
+	/// Songs missing from <paramref name="nameMap"/> use the song id as name.</returns>
+	/// <exception cref="KeyNotFoundException">Thrown during enumeration if <paramref name="constantMap"/> 
+	/// has no chart constant for a record, regardless of its accuracy.</exception>
 	public IEnumerable<CompleteScore> GetCompleteScores(IReadOnlyDictionary<ChartConstantKey, float> constantMap, IReadOnlyDictionary<string, string> nameMap)
 	{
-		return this.Records.Select(x => new CompleteScore(x, constantMap, nameMap));
+		return this.Records.Select(x =>
+		{
+			if (!constantMap.TryGetValue(new(x.Id, x.Difficulty), out float constant))
+				throw new KeyNotFoundException($"No chart constant for song id '{x.Id}', difficulty {x.Difficulty}.");
+
+			return new CompleteScore(x, constant, nameMap.TryGetValue(x.Id, out string? name) ? name : x.Id);
+		});
 	}
 	/// <summary>
 	/// Sorts the records and returns the phis and the RKS.
@@ -91,24 +101,33 @@ public class GameRecord : IPhigrosCustomSerialization<GameRecord>
 		List<RawRecord> scores = [];
 		byte recordLength = reader.ReadByte();
 
-		byte difficultyExistFlag = reader.ReadByte();
-		byte fullComboFlag = reader.ReadByte();
+		byte[] record = new byte[recordLength];
+		reader.ReadExactly(record);
 
-		int readLength = sizeof(byte) * 2; // includes the two flags
-		for (byte i = 0; readLength < recordLength; i++)
+		int offset = sizeof(byte) * 2; // includes the two flags
+		if (recordLength < offset)
+			throw new InvalidDataException($"Record length {recordLength} is too short to hold the flags");
+
+		byte difficultyExistFlag = record[0];
+		byte fullComboFlag = record[1];
+
+		for (byte i = 0; i < 8; i++)
 		{
 			if (!difficultyExistFlag.HasBit(i))
 				continue;
 
-			int score = reader.ReadInt32();
-			float acc = reader.ReadSingle();
+			if (recordLength - offset < sizeof(int) + sizeof(float))
+				throw new InvalidDataException($"Record length {recordLength} is too short for the scores claimed by difficulty flag {difficultyExistFlag}");
+
+			int score = BinaryPrimitives.ReadInt32LittleEndian(record.AsSpan(offset));
+			float acc = BinaryPrimitives.ReadSingleLittleEndian(record.AsSpan(offset + sizeof(int)));
 
 			if (acc > 100 || acc < 0)
 				throw new InvalidDataException($"Invalid accuracy value {acc}, score {score} found");
 
 			scores.Add(new(score, acc, fullComboFlag.HasBit(i), i));
 
-			readLength += sizeof(int) + sizeof(float);
+			offset += sizeof(int) + sizeof(float);
 		}
 		return scores;
 	}
@@ -148,7 +167,7 @@ public class GameRecord : IPhigrosCustomSerialization<GameRecord>
 			foreach (SongScore score in group)
 			{
 				difficultyExistFlag |= (byte)(1 << (int)score.Difficulty);
-				if (score._isFc)
+				if (score.IsFc)
 					fullComboFlag |= (byte)(1 << (int)score.Difficulty);
 			}
 			writer.Write(difficultyExistFlag);

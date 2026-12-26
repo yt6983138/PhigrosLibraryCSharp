@@ -3,6 +3,10 @@
 /// <summary>
 /// The user's game progress.
 /// </summary>
+/// <remarks>
+/// Nodes are read for as long as data remains, and <see cref="Version"/> is not checked against the nodes present.
+/// Data from later, unknown save versions is not kept, so it is dropped when the model is saved again.
+/// </remarks>
 public class GameProgress : IPhigrosCustomSerialization<GameProgress>
 {
 	/// <summary>
@@ -40,7 +44,7 @@ public class GameProgress : IPhigrosCustomSerialization<GameProgress>
 		this.Node2 = node2;
 	}
 
-	/// <summary>Version of the game progress. Latest: 4</summary>
+	/// <summary>Version of the game progress. Latest: 6</summary>
 	public byte Version { get; set; }
 
 	/// <summary>Indicates if the user is running the game for the first time.</summary>
@@ -55,9 +59,10 @@ public class GameProgress : IPhigrosCustomSerialization<GameProgress>
 	/// <summary>Indicates that unlock tips for <see cref="Difficulty.IN"/> has shown or not.</summary>
 	public bool AlreadyShowAutoUnlockINTip { get; set; }
 
-	/// <summary>Known values: <see cref="string.Empty"/>, <c>3.0</c>
+	/// <summary>Known values: <see cref="string.Empty"/>, <c>3.0</c>, <c>4.0</c>
 	/// Known usages: If this is not <see cref="string.Empty"/>, legacy song selection is unlocked.
-	/// AboutUs scene will set this to <c>3.0</c> when it starts playing.</summary>
+	/// AboutUs scene will set this to <c>3.0</c> when it starts playing.
+	/// <c>4.0</c> is a marker shared between chapters, not the game version.</summary>
 	public string GameCompleted { get; set; }
 
 	/// <summary>Seems to save the count of song update information, <i>may be wrong.</i></summary>
@@ -106,14 +111,18 @@ public class GameProgress : IPhigrosCustomSerialization<GameProgress>
 				reader.ReadEnum<RandomVersionFlag>(),
 				!reader.HasMore ? null : new(
 					reader.ReadEnum<Chapter8UnlockFlag>(),
-					reader.ReadEnum<DifficultyUnlockFlag>(),
+					reader.ReadEnum<Chapter8SongUnlockFlag>(),
 					!reader.HasMore ? null : new(
 						reader.ReadEnum<TakumiUnlockFlag>(),
 						!reader.HasMore ? null : new(
 							reader.ReadEnum<Chapter9UnlockFlag>(),
 							reader.ReadEnum<Chapter9SongUnlockFlag>(),
 							reader.ReadByte(),
-							reader.ReadString())))));
+							reader.ReadString(),
+							!reader.HasMore ? null : new(
+								reader.ReadEnum<Chapter9Phase2SongUnlockFlag>(),
+								reader.ReadEnum<Chapter9Phase2UnlockFlag>(),
+								reader.ReadEnum<Chapter9Phase2Step>()))))));
 	}
 	/// <inheritdoc/>
 	public void Serialize(BinaryWriter writer, out byte objectVersion)
@@ -134,6 +143,7 @@ public class GameProgress : IPhigrosCustomSerialization<GameProgress>
 		GameProgressNodeVersion3? node3 = node2?.Node3;
 		GameProgressNodeVersion4? node4 = node3?.Node4;
 		GameProgressNodeVersion5? node5 = node4?.Node5;
+		GameProgressNodeVersion6? node6 = node5?.Node6;
 
 		if (node2 is null) return;
 		writer.WriteEnum(node2.RandomVersionUnlocked);
@@ -150,6 +160,11 @@ public class GameProgress : IPhigrosCustomSerialization<GameProgress>
 		writer.WriteEnum(node5.Chapter9SongUnlockFlag);
 		writer.Write((byte)((node5.Chapter9SecretChallengeSelectedLifeTier << 4) | (node5.Chapter9SecretChallengeLifeTier & 0x0F)));
 		writer.Write(node5.Chapter9SecretPassword);
+
+		if (node6 is null) return;
+		writer.WriteEnum(node6.Chapter9Phase2SongUnlockFlag);
+		writer.WriteEnum(node6.Chapter9Phase2UnlockFlag);
+		writer.WriteEnum(node6.Chapter9Phase2Step);
 	}
 }
 
@@ -184,7 +199,7 @@ public class GameProgressNodeVersion3
 	/// </summary>
 	public GameProgressNodeVersion3(
 		Chapter8UnlockFlag chapter8UnlockFlag,
-		DifficultyUnlockFlag chapter8SongUnlockFlag,
+		Chapter8SongUnlockFlag chapter8SongUnlockFlag,
 		GameProgressNodeVersion4? node4)
 	{
 		this.Chapter8UnlockFlag = chapter8UnlockFlag;
@@ -197,8 +212,8 @@ public class GameProgressNodeVersion3
 	/// </summary>
 	public Chapter8UnlockFlag Chapter8UnlockFlag { get; set; }
 
-	/// <summary>Difficulty unlock flag for chapter 8 songs.</summary>
-	public DifficultyUnlockFlag Chapter8SongUnlockFlag { get; set; }
+	/// <summary>Unlocked chapter 8 songs. Each bit is a song, not a difficulty.</summary>
+	public Chapter8SongUnlockFlag Chapter8SongUnlockFlag { get; set; }
 
 	/// <summary>Next node of GameProgress.</summary>
 	public GameProgressNodeVersion4? Node4 { get; set; }
@@ -234,13 +249,19 @@ public class GameProgressNodeVersion5
 	/// <summary>
 	/// Initializes a new instance of the <see cref="GameProgressNodeVersion5"/> class.
 	/// </summary>
-	public GameProgressNodeVersion5(Chapter9UnlockFlag chapter9UnlockFlag, Chapter9SongUnlockFlag chapter9SongUnlockFlag, byte packedLifeTier, string chapter9SecretPassword)
+	public GameProgressNodeVersion5(
+		Chapter9UnlockFlag chapter9UnlockFlag,
+		Chapter9SongUnlockFlag chapter9SongUnlockFlag,
+		byte packedLifeTier,
+		string chapter9SecretPassword,
+		GameProgressNodeVersion6? node6)
 	{
 		this.Chapter9UnlockFlag = chapter9UnlockFlag;
 		this.Chapter9SongUnlockFlag = chapter9SongUnlockFlag;
 		this.Chapter9SecretChallengeLifeTier = (byte)(packedLifeTier & 0x0F);
 		this.Chapter9SecretChallengeSelectedLifeTier = (byte)((packedLifeTier >> 4) & 0x0F);
 		this.Chapter9SecretPassword = chapter9SecretPassword;
+		this.Node6 = node6;
 	}
 
 	/// <summary>
@@ -252,15 +273,53 @@ public class GameProgressNodeVersion5
 	/// </summary>
 	public Chapter9SongUnlockFlag Chapter9SongUnlockFlag { get; set; }
 	/// <summary>
+	/// The unlocked life tier, 1 to 4. This is an index into the life values 1, 10, 50, 100 and 200, not a life count.
 	/// Local key: <c>C9SecretChallengeLifeTier</c>
 	/// </summary>
 	public byte Chapter9SecretChallengeLifeTier { get; set; }
 	/// <summary>
+	/// The selected life tier, 0 to <see cref="Chapter9SecretChallengeLifeTier"/>.
+	/// This is an index into the life values 1, 10, 50, 100 and 200, not a life count.
 	/// Local key: <c>C9SecretChallengeSelectedLifeTier</c>
 	/// </summary>
 	public byte Chapter9SecretChallengeSelectedLifeTier { get; set; }
 	/// <summary>
-	/// Secret password for chapter 9 last stage.
+	/// Secret password for chapter 9 last stage. <c>"0"</c> means not set.
 	/// </summary>
 	public string Chapter9SecretPassword { get; set; }
+
+	/// <summary>Next node of GameProgress.</summary>
+	public GameProgressNodeVersion6? Node6 { get; set; }
+}
+
+/// <summary>
+/// Version 6 node for GameProgress.
+/// </summary>
+public class GameProgressNodeVersion6
+{
+	/// <summary>
+	/// Initializes a new instance of the <see cref="GameProgressNodeVersion6"/> class.
+	/// </summary>
+	public GameProgressNodeVersion6(
+		Chapter9Phase2SongUnlockFlag chapter9Phase2SongUnlockFlag,
+		Chapter9Phase2UnlockFlag chapter9Phase2UnlockFlag,
+		Chapter9Phase2Step chapter9Phase2Step)
+	{
+		this.Chapter9Phase2SongUnlockFlag = chapter9Phase2SongUnlockFlag;
+		this.Chapter9Phase2UnlockFlag = chapter9Phase2UnlockFlag;
+		this.Chapter9Phase2Step = chapter9Phase2Step;
+	}
+
+	/// <summary>Unlocked songs in the second phase of chapter 9.</summary>
+	public Chapter9Phase2SongUnlockFlag Chapter9Phase2SongUnlockFlag { get; set; }
+
+	/// <summary>Game progress in the second phase of chapter 9.</summary>
+	public Chapter9Phase2UnlockFlag Chapter9Phase2UnlockFlag { get; set; }
+
+	/// <summary>
+	/// The current step in the second phase of chapter 9.
+	/// It stays at <see cref="CloudSave.Chapter9Phase2Step.BaselineChallenge"/> after the ending;
+	/// <see cref="Chapter9Phase2UnlockFlag.Passed"/> marks completion.
+	/// </summary>
+	public Chapter9Phase2Step Chapter9Phase2Step { get; set; }
 }

@@ -48,7 +48,45 @@ public class LocalSaveTest
 	[DataRow("eSB6QJlXU1vwHjVx7kcpb4/jdk9o5j4Wiatn+jrJ+etI2KFMlPDyH8s7I8zM+qlW", "{\"s\":992580,\"a\":99.17559051513672,\"c\":1}")]
 	public void TestLocalSaveDecrypt(string base64, string expected)
 	{
-		Assert.AreEqual(expected, LocalSave.LocalSave.DecryptLocalSaveStringNew(base64));
+		Assert.AreEqual(expected, LocalSaveHelper.DecryptLocalSaveStringNew(base64));
+	}
+
+	[TestMethod]
+	[DataRow(0)]
+	[DataRow(15)]
+	[DataRow(17)]
+	public void TestLocalSaveDecryptInvalidLengthThrows(int length)
+	{
+		Assert.Throws<InvalidDataException>(() => LocalSaveHelper.DecryptLocalSaveStringNew(new byte[length]));
+	}
+
+	[TestMethod]
+	[DataRow(0)]
+	[DataRow(17)]
+	public void TestLocalSaveDecryptInvalidPaddingThrows(int padding)
+	{
+		byte[] data = Convert.FromBase64String("eSB6QJlXU1vwHjVx7kcpb4/jdk9o5j4Wiatn+jrJ+etI2KFMlPDyH8s7I8zM+qlW");
+		int originalPadding = data.Length - "{\"s\":992580,\"a\":99.17559051513672,\"c\":1}".Length;
+		// CBC: flipping bits of the previous block flips the same bits of the last plaintext block
+		data[^17] ^= (byte)(originalPadding ^ padding);
+
+		Assert.Throws<InvalidDataException>(() => LocalSaveHelper.DecryptLocalSaveStringNew(data));
+	}
+
+	[TestMethod]
+	public void TestLocalSaveDecryptLeavesInputUnchanged()
+	{
+		byte[] data = Convert.FromBase64String("xaHiFItVgoS6CBFNHTR2+A==");
+		byte[] original = [.. data];
+
+		Assert.AreEqual("1keyzhanshi2", LocalSaveHelper.DecryptLocalSaveStringNew(data));
+		Assert.AreSequenceEqual(original, data);
+	}
+
+	[TestMethod]
+	public void TestLocalSaveDecryptInvalidBase64Throws()
+	{
+		Assert.Throws<FormatException>(() => LocalSaveHelper.DecryptLocalSaveStringNew("not base64!"));
 	}
 
 	[TestMethod]

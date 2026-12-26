@@ -5,6 +5,9 @@ namespace PhigrosLibraryCSharp.CloudSave;
 /// <summary>
 /// Represents the context of a save file, including decrypted data.
 /// </summary>
+/// <remarks>
+/// Instances are not thread-safe. Synchronize access if one is shared between threads.
+/// </remarks>
 public class SaveContext : ISaveContext
 {
 	/// <summary>
@@ -58,32 +61,32 @@ public class SaveContext : ISaveContext
 	/// <summary>
 	/// Gets the decrypted game record entry.
 	/// </summary>
-	public Entry DecryptedGameRecord { get => this.DecryptedDataEntries["gameRecord"]; set => this.DecryptedDataEntries["gameRecord"] = value; }
+	public Entry DecryptedGameRecord { get => this.GetEntry("gameRecord"); set => this.DecryptedDataEntries["gameRecord"] = value; }
 
 	/// <summary>
 	/// Gets the decrypted game progress entry.
 	/// </summary>
-	public Entry DecryptedGameProgress { get => this.DecryptedDataEntries["gameProgress"]; set => this.DecryptedDataEntries["gameProgress"] = value; }
+	public Entry DecryptedGameProgress { get => this.GetEntry("gameProgress"); set => this.DecryptedDataEntries["gameProgress"] = value; }
 
 	/// <summary>
 	/// Gets the decrypted game key entry.
 	/// </summary>
-	public Entry DecryptedGameKey { get => this.DecryptedDataEntries["gameKey"]; set => this.DecryptedDataEntries["gameKey"] = value; }
+	public Entry DecryptedGameKey { get => this.GetEntry("gameKey"); set => this.DecryptedDataEntries["gameKey"] = value; }
 
 	/// <summary>
 	/// Gets the decrypted game settings entry.
 	/// </summary>
-	public Entry DecryptedGameSettings { get => this.DecryptedDataEntries["settings"]; set => this.DecryptedDataEntries["settings"] = value; }
+	public Entry DecryptedGameSettings { get => this.GetEntry("settings"); set => this.DecryptedDataEntries["settings"] = value; }
 
 	/// <summary>
 	/// Gets the decrypted user information entry.
 	/// </summary>
-	public Entry DecryptedGameUserInfo { get => this.DecryptedDataEntries["user"]; set => this.DecryptedDataEntries["user"] = value; }
+	public Entry DecryptedGameUserInfo { get => this.GetEntry("user"); set => this.DecryptedDataEntries["user"] = value; }
 
 	/// <inheritdoc />
-	public DateTime CreationTimeUTC => this.OriginalCloudObject.CreatedAt;
+	public DateTime CreationTimeUtc => this.OriginalCloudObject.CreatedAt;
 	/// <inheritdoc />
-	public DateTime ModificationTimeUTC => this.OriginalCloudObject.ModifiedAt.Time;
+	public DateTime ModificationTimeUtc => this.OriginalCloudObject.ModifiedAt.Time;
 
 	/// <summary>
 	/// Initializes a new instance of the <see cref="SaveContext"/> class. Recommend to use
@@ -167,118 +170,73 @@ public class SaveContext : ISaveContext
 	#region Read operations
 	/// <inheritdoc />
 	public Summary ReadSummary()
-	{
-		using BinaryReader reader = BinaryReader.FromArray(this.RawSummary, out _);
-
-		return Summary.FromReader(reader, 0);
-	}
+		=> Deserialize<Summary>(this.RawSummary, 0);
 	/// <inheritdoc />
 	public GameRecord ReadGameRecord()
-	{
-		Entry entry = this.DecryptedGameRecord;
-		using BinaryReader reader = BinaryReader.FromArray(entry.Data, out _);
-		return GameRecord.FromReader(reader, entry.ObjectVersion);
-	}
+		=> Deserialize<GameRecord>(this.DecryptedGameRecord);
 	/// <inheritdoc />
 	public GameSettings ReadGameSettings()
-	{
-		Entry entry = this.DecryptedGameSettings;
-		using BinaryReader reader = BinaryReader.FromArray(entry.Data, out _);
-		return GameSettings.FromReader(reader, entry.ObjectVersion);
-	}
+		=> Deserialize<GameSettings>(this.DecryptedGameSettings);
 	/// <inheritdoc />
 	public GameProgress ReadGameProgress()
-	{
-		Entry entry = this.DecryptedGameProgress;
-		using BinaryReader reader = BinaryReader.FromArray(entry.Data, out _);
-		return GameProgress.FromReader(reader, entry.ObjectVersion);
-	}
+		=> Deserialize<GameProgress>(this.DecryptedGameProgress);
 	/// <inheritdoc />
 	public GameKey ReadGameKey()
-	{
-		Entry entry = this.DecryptedGameKey;
-		using BinaryReader reader = BinaryReader.FromArray(entry.Data, out _);
-		return GameKey.FromReader(reader, entry.ObjectVersion);
-	}
+		=> Deserialize<GameKey>(this.DecryptedGameKey);
 	/// <inheritdoc />
 	public GameUserInfo ReadGameUserInfo()
-	{
-		Entry entry = this.DecryptedGameUserInfo;
-		using BinaryReader reader = BinaryReader.FromArray(entry.Data, out _);
-		return GameUserInfo.FromReader(reader, entry.ObjectVersion);
-	}
+		=> Deserialize<GameUserInfo>(this.DecryptedGameUserInfo);
 	#endregion
 
 	#region Save operations
 	/// <inheritdoc />
+	/// <remarks>
+	/// This updates <see cref="RawSummary"/> only. <see cref="SaveInfo.Summary"/> of <see cref="OriginalCloudObject"/>
+	/// is left as it was.
+	/// </remarks>
 	public void SaveSummary(Summary summary)
-	{
-		using MemoryStream stream = new();
-		using (BinaryWriter writer = new(stream))
-		{
-			summary.Serialize(writer, out _);
-		}
-		this.RawSummary = stream.ToArray();
-	}
+		=> this.RawSummary = Serialize(summary).Data;
 	/// <inheritdoc />
 	public void SaveGameRecord(GameRecord record)
-	{
-		using MemoryStream stream = new();
-
-		byte version;
-		using (BinaryWriter writer = new(stream))
-		{
-			record.Serialize(writer, out version);
-		}
-		this.DecryptedGameRecord = new(version, stream.ToArray());
-	}
+		=> this.DecryptedGameRecord = Serialize(record);
 	/// <inheritdoc />
 	public void SaveGameSettings(GameSettings settings)
-	{
-		using MemoryStream stream = new();
-
-		byte version;
-		using (BinaryWriter writer = new(stream))
-		{
-			settings.Serialize(writer, out version);
-		}
-		this.DecryptedGameSettings = new(version, stream.ToArray());
-	}
+		=> this.DecryptedGameSettings = Serialize(settings);
 	/// <inheritdoc />
 	public void SaveGameProgress(GameProgress progress)
-	{
-		using MemoryStream stream = new();
-
-		byte version;
-		using (BinaryWriter writer = new(stream))
-		{
-			progress.Serialize(writer, out version);
-		}
-		this.DecryptedGameProgress = new(version, stream.ToArray());
-	}
+		=> this.DecryptedGameProgress = Serialize(progress);
 	/// <inheritdoc />
 	public void SaveGameKey(GameKey key)
-	{
-		using MemoryStream stream = new();
-
-		byte version;
-		using (BinaryWriter writer = new(stream))
-		{
-			key.Serialize(writer, out version);
-		}
-		this.DecryptedGameKey = new(version, stream.ToArray());
-	}
+		=> this.DecryptedGameKey = Serialize(key);
 	/// <inheritdoc />
 	public void SaveGameUserInfo(GameUserInfo userInfo)
+		=> this.DecryptedGameUserInfo = Serialize(userInfo);
+	#endregion
+
+	#region Helpers
+	private Entry GetEntry(string name)
+		=> this.DecryptedDataEntries.TryGetValue(name, out Entry entry)
+			? entry
+			: throw new KeyNotFoundException($"The save has no '{name}' entry.");
+
+	private static T Deserialize<T>(Entry entry) where T : IPhigrosCustomSerialization<T>
+		=> Deserialize<T>(entry.Data, entry.ObjectVersion);
+	private static T Deserialize<T>(byte[] data, byte objectVersion) where T : IPhigrosCustomSerialization<T>
+	{
+		using BinaryReader reader = BinaryReader.FromArray(data, out _);
+		return T.FromReader(reader, objectVersion);
+	}
+
+	private static Entry Serialize<T>(T value) where T : IPhigrosCustomSerialization<T>
 	{
 		using MemoryStream stream = new();
 
 		byte version;
 		using (BinaryWriter writer = new(stream))
 		{
-			userInfo.Serialize(writer, out version);
+			value.Serialize(writer, out version);
 		}
-		this.DecryptedGameUserInfo = new(version, stream.ToArray());
+		return new(version, stream.ToArray());
 	}
 	#endregion
 }

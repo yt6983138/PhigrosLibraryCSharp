@@ -11,8 +11,8 @@ public class LCCombinedAuthData
 	/// <summary>
 	/// Creates a combined collection of <see cref="TapTapProfileData.ProfileData"/> and <see cref="TapTapTokenData.TokenData"/>.
 	/// </summary>
-	/// <param name="profileData">Profile data gotten from <see cref="TapTapHelper.GetProfile(TapTapTokenData.TokenData, int, bool, CancellationToken)"/>.</param>
-	/// <param name="tokenData">Token data gotten from <see cref="TapTapHelper.CheckQRCodeResult(CompleteQRCodeData, bool, CancellationToken)"/>.</param>
+	/// <param name="profileData">Profile data gotten from <see cref="TapTapHelper.GetProfileAsync(TapTapTokenData.TokenData, int, CancellationToken)"/>.</param>
+	/// <param name="tokenData">Token data gotten from <see cref="TapTapHelper.CheckQRCodeResultAsync(CompleteQRCodeData, CancellationToken)"/>.</param>
 	public LCCombinedAuthData(TapTapProfileData.ProfileData profileData, TapTapTokenData.TokenData tokenData)
 	{
 		this.Kid = tokenData.Kid;
@@ -20,10 +20,10 @@ public class LCCombinedAuthData
 		this.TokenType = tokenData.TokenType;
 		this.MacKey = tokenData.MacKey;
 		this.MacAlgorithm = tokenData.MacAlgorithm;
-		this.OpenID = profileData.OpenId;
+		this.OpenId = profileData.OpenId;
 		this.Name = profileData.Name;
 		this.Avatar = profileData.Avatar;
-		this.UnionID = profileData.UnionId;
+		this.UnionId = profileData.UnionId;
 	}
 
 	/// <summary>
@@ -60,7 +60,7 @@ public class LCCombinedAuthData
 	/// The user's open id.
 	/// </summary>
 	[JsonPropertyName("openid")]
-	public string OpenID { get; set; }
+	public string OpenId { get; set; }
 
 	/// <summary>
 	/// The user's TapTap name.
@@ -78,6 +78,6 @@ public class LCCombinedAuthData
 	/// The user's union id. 
 	/// </summary>
 	[JsonPropertyName("unionid")]
-	public string UnionID { get; set; }
+	public string UnionId { get; set; }
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
 }

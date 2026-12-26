@@ -46,29 +46,29 @@ internal class Program
 	private static async Task GetToken()
 	{
 		// taptap part
-		CompleteQRCodeData qrcode = await TapTapHelper.RequestLoginQrCode();
+		CompleteQRCodeData qrcode = await TapTapHelper.RequestLoginQRCodeAsync();
 		Console.WriteLine($"Please login using url {qrcode.Url}");
 		Console.WriteLine($"Expires in {qrcode.ExpiresInSeconds} seconds");
 
 		TapTapTokenData? data;
 		while (true)
 		{
-			data = await TapTapHelper.CheckQRCodeResult(qrcode);
+			data = await TapTapHelper.CheckQRCodeResultAsync(qrcode);
 			if (data is not null) break;
 
 			await Task.Delay(3000);
 		}
 		Console.WriteLine($"Your taptap token: {data.Data.Token}");
 
-		TapTapProfileData profile = await TapTapHelper.GetProfile(data.Data);
+		TapTapProfileData profile = await TapTapHelper.GetProfileAsync(data.Data);
 		// lc part
-		string token = await LCHelper.LoginAndGetToken(new(profile.Data, data.Data));
+		string token = await LCHelper.LoginAndGetTokenAsync(new(profile.Data, data.Data));
 		Console.WriteLine($"Your phigros token: {token}");
 	}
 	private static async Task ShowMiscInfo()
 	{
 		Console.WriteLine("What is your phigros token? (can be acquired from example 1)");
-		Save save = new(Console.ReadLine()!.Trim(), false);
+		Save save = new(Console.ReadLine()!.Trim());
 
 		SaveContext ctx = await save.GetSaveContextAsync(0);
 
@@ -86,7 +86,7 @@ internal class Program
 	private static async Task ShowBest5()
 	{
 		Console.WriteLine("What is your phigros token? (can be acquired from example 1)");
-		Save save = new(Console.ReadLine()!.Trim(), false);
+		Save save = new(Console.ReadLine()!.Trim());
 		Console.WriteLine("Where is difficulty.tsv?");
 		string tsvPath = Console.ReadLine()!;
 
@@ -122,7 +122,7 @@ internal class Program
 		GameRecord records = ctx.ReadGameRecord();
 
 		int i = 0;
-		Console.WriteLine(records.GetSortedListForRks(difficulties, null!) // using null to ignore name, since we are not showing it
+		Console.WriteLine(records.GetSortedListForRks(difficulties, new Dictionary<string, string>()) // empty name map, since we are not showing names
 			.OtherScores.Take(5).Select(x => $"{++i}:\n{x.Score}, RKS: {x.Rks}").Join("\n\n"));
 	}
 }

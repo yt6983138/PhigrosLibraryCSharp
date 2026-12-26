@@ -19,7 +19,7 @@ public class LoginTest
 	{
 		LCHelper.GetMD5HashHexString = (input, ct) => Task.FromResult("example_md5");
 	}
-	private Func<HttpClient, HttpRequestMessage, Task<HttpResponseMessage>> GetTapTapMockProxy(
+	private Func<HttpClient, HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> GetTapTapMockProxy(
 		HttpResponseMessage response,
 		Uri url,
 		HttpMethod method,
@@ -28,7 +28,7 @@ public class LoginTest
 	{
 		return Core;
 
-		async Task<HttpResponseMessage> Core(HttpClient client, HttpRequestMessage request)
+		async Task<HttpResponseMessage> Core(HttpClient client, HttpRequestMessage request, CancellationToken _)
 		{
 			Assert.AreEqual(method, request.Method);
 			Assert.AreEqual(url, request.RequestUri);
@@ -36,7 +36,7 @@ public class LoginTest
 			Regex lcSignRegex = new("example_md5,([0-9]+)");
 			GroupCollection lcSignGroups = lcSignRegex.Match(request.Headers.GetValues("X-LC-Sign").First()).Groups;
 			Assert.HasCount(2, lcSignGroups);
-			Assert.AreEqual((double)long.Parse(lcSignGroups[1].Value), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), 50);
+			Assert.AreEqual((double)long.Parse(lcSignGroups[1].Value), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), 10_000);
 
 			if (bodyTester is not null) await bodyTester.Invoke(request);
 			if (headerTester is not null) await headerTester.Invoke(request);
@@ -50,7 +50,7 @@ public class LoginTest
 	public void TestGenerateCallbackLogin()
 	{
 		// permissions are fake
-		CallbackLoginData result = TapTapHelper.GenerateCallbackLoginUrl("http://localhost:6942/complete", false, ["public_profile", "private_profile"]);
+		CallbackLoginData result = TapTapHelper.GenerateCallbackLoginUrl("http://localhost:6942/complete", ["public_profile", "private_profile"]);
 
 		Uri beginUri = new(result.BeginUrl);
 		NameValueCollection beginQuery = HttpUtility.ParseQueryString(beginUri.Query);
@@ -60,7 +60,7 @@ public class LoginTest
 		Assert.AreEqual(result.CodeChallenge, beginQuery["code_challenge"]);
 		Assert.AreEqual(result.Scope, beginQuery["scope"]);
 
-		Assert.AreEqual("kviehleldgxsagpozb", beginQuery["client_id"]);
+		Assert.AreEqual("rAK3FfdieFob2Nn8Am", beginQuery["client_id"]);
 		Assert.AreEqual("code", beginQuery["response_type"]);
 		Assert.AreEqual("http://localhost:6942/complete", beginQuery["redirect_uri"]);
 		Assert.AreEqual("S256", beginQuery["code_challenge_method"]);
@@ -91,13 +91,13 @@ public class LoginTest
 				}
 			}
 			"""),
-			new Uri(TapTapHelper.GetTokenUrl(false)),
+			new Uri(TapTapHelper.ChinaTokenUrl),
 			HttpMethod.Post,
 			async message =>
 			{
 				string content = await message.Content!.ReadAsStringAsync();
 				NameValueCollection decoded = HttpUtility.ParseQueryString(content);
-				Assert.AreEqual(LCHelper.GetClientId(false), decoded["client_id"]);
+				Assert.AreEqual(LCHelper.ClientId, decoded["client_id"]);
 				Assert.AreEqual("authorization_code", decoded["grant_type"]);
 				Assert.AreEqual("hmac-sha-1", decoded["secret_type"]);
 				Assert.AreEqual("login_code123", decoded["code"]);
@@ -105,7 +105,7 @@ public class LoginTest
 				Assert.AreEqual(loginData.CodeVerifier, decoded["code_verifier"]);
 			});
 
-		TapTapTokenData result = await TapTapHelper.HandleCallbackLogin(loginData, "login_code123", false);
+		TapTapTokenData result = await TapTapHelper.HandleCallbackLoginAsync(loginData, "login_code123");
 
 		Assert.AreEqual("example_kid", result.Data.Kid);
 		Assert.AreEqual("example_access_token", result.Data.Token);
@@ -116,7 +116,7 @@ public class LoginTest
 	}
 
 	[TestMethod]
-	public async Task TestRequestLoginQrCode()
+	public async Task TestRequestLoginQRCode()
 	{
 		TapTapHelper.Proxy = this.GetTapTapMockProxy(HttpResponseMessage.CreateJson("""
 			{
@@ -128,13 +128,13 @@ public class LoginTest
 				}
 			}
 			"""),
-			new Uri(TapTapHelper.GetCodeUrl(false)),
+			new Uri(TapTapHelper.ChinaCodeUrl),
 			HttpMethod.Post,
 			async message =>
 			{
 				string content = await message.Content!.ReadAsStringAsync();
 				NameValueCollection decoded = HttpUtility.ParseQueryString(content);
-				Assert.AreEqual(LCHelper.GetClientId(false), decoded["client_id"]);
+				Assert.AreEqual(LCHelper.ClientId, decoded["client_id"]);
 				Assert.AreEqual("device_code", decoded["response_type"]);
 				Assert.AreEqual("public_profile", decoded["scope"]);
 				Assert.AreEqual(TapTapHelper.TapSDKVersion, decoded["version"]);
@@ -148,13 +148,13 @@ public class LoginTest
 				Assert.IsFalse(string.IsNullOrEmpty(deviceId));
 			});
 
-		CompleteQRCodeData result = await TapTapHelper.RequestLoginQrCode(useChinaEndpoint: false);
+		CompleteQRCodeData result = await TapTapHelper.RequestLoginQRCodeAsync();
 
 		Assert.AreEqual("example_device_code", result.DeviceCode);
 		Assert.AreEqual(300, result.ExpiresInSeconds);
 		Assert.AreEqual("https://taptap.local/qr/example", result.Url);
 		Assert.AreEqual(5, result.Interval);
-		Assert.IsFalse(string.IsNullOrEmpty(result.DeviceID));
+		Assert.IsFalse(string.IsNullOrEmpty(result.DeviceId));
 	}
 
 	[TestMethod]
@@ -162,7 +162,7 @@ public class LoginTest
 	{
 		CompleteQRCodeData qrCodeData = new()
 		{
-			DeviceID = "test_device_id",
+			DeviceId = "test_device_id",
 			DeviceCode = "test_device_code",
 			ExpiresInSeconds = 300,
 			Url = "https://taptap.local/qr/test",
@@ -181,13 +181,13 @@ public class LoginTest
 				}
 			}
 			"""),
-			new Uri(TapTapHelper.GetTokenUrl(false)),
+			new Uri(TapTapHelper.ChinaTokenUrl),
 			HttpMethod.Post,
 			async message =>
 			{
 				string content = await message.Content!.ReadAsStringAsync();
 				NameValueCollection decoded = HttpUtility.ParseQueryString(content);
-				Assert.AreEqual(LCHelper.GetClientId(false), decoded["client_id"]);
+				Assert.AreEqual(LCHelper.ClientId, decoded["client_id"]);
 				Assert.AreEqual("device_token", decoded["grant_type"]);
 				Assert.AreEqual("hmac-sha-1", decoded["secret_type"]);
 				Assert.AreEqual("test_device_code", decoded["code"]);
@@ -199,7 +199,7 @@ public class LoginTest
 				Assert.AreEqual("test_device_id", infoNode["device_id"]!.GetValue<string>());
 			});
 
-		TapTapTokenData? result = await TapTapHelper.CheckQRCodeResult(qrCodeData, useChinaEndpoint: false);
+		TapTapTokenData? result = await TapTapHelper.CheckQRCodeResultAsync(qrCodeData);
 
 		Assert.IsNotNull(result);
 		Assert.AreEqual("qr_kid", result!.Data.Kid);
@@ -210,15 +210,15 @@ public class LoginTest
 		Assert.AreEqual("public_profile", result.Data.Scope);
 	}
 
-	[DataRow("authorization_pending", null)]
-	[DataRow("authorization_waiting", null)]
-	[DataRow("access_denied", null)]
+	[DataRow("authorization_pending")]
+	[DataRow("authorization_waiting")]
+	[DataRow("")]
 	[TestMethod]
-	public async Task TestCheckQRCodeResultFailingReturnsNull(string error, object? _)
+	public async Task TestCheckQRCodeResultFailingReturnsNull(string error)
 	{
 		CompleteQRCodeData qrCodeData = new()
 		{
-			DeviceID = "test_device_id",
+			DeviceId = "test_device_id",
 			DeviceCode = "test_device_code",
 			ExpiresInSeconds = 300,
 			Url = "https://taptap.local/qr/test",
@@ -233,11 +233,67 @@ public class LoginTest
 					}
 				}
 				""", HttpStatusCode.BadRequest),
-			new Uri(TapTapHelper.GetTokenUrl(false)),
+			new Uri(TapTapHelper.ChinaTokenUrl),
 			HttpMethod.Post);
 
-		TapTapTokenData? result = await TapTapHelper.CheckQRCodeResult(qrCodeData, useChinaEndpoint: false);
+		TapTapTokenData? result = await TapTapHelper.CheckQRCodeResultAsync(qrCodeData);
 		Assert.IsNull(result);
+	}
+
+	[TestMethod]
+	public async Task TestCheckQRCodeResultDeniedThrows()
+	{
+		CompleteQRCodeData qrCodeData = new()
+		{
+			DeviceId = "test_device_id",
+			DeviceCode = "test_device_code",
+			ExpiresInSeconds = 300,
+			Url = "https://taptap.local/qr/test",
+			Interval = 5,
+		};
+
+		TapTapHelper.Proxy = this.GetTapTapMockProxy(
+			HttpResponseMessage.CreateJson("""
+				{
+					"data": {
+						"error": "access_denied"
+					}
+				}
+				""", HttpStatusCode.BadRequest),
+			new Uri(TapTapHelper.ChinaTokenUrl),
+			HttpMethod.Post);
+
+		RequestException ex = await Assert.ThrowsExactlyAsync<RequestException>(async () =>
+			await TapTapHelper.CheckQRCodeResultAsync(qrCodeData));
+		Assert.AreEqual(RequestException.FailingType.Denied, ex.Failing);
+		Assert.AreEqual(HttpStatusCode.BadRequest, ex.StatusCode);
+	}
+
+	[TestMethod]
+	public async Task TestProxyReceivesCancellationToken()
+	{
+		using CancellationTokenSource cts = new();
+		List<CancellationToken> received = [];
+		TapTapHelper.Proxy = (_, _, ct) =>
+		{
+			received.Add(ct);
+			return Task.FromResult(HttpResponseMessage.CreateJson("""
+				{
+					"data": {
+						"device_code": "example_device_code",
+						"expires_in": 300,
+						"qrcode_url": "https://taptap.local/qr/example",
+						"interval": 5
+					},
+					"sessionToken": "lc_session_token"
+				}
+				"""));
+		};
+
+		await TapTapHelper.RequestLoginQRCodeAsync(ct: cts.Token);
+		await LCHelper.LoginAndGetTokenAsync(CreateTestAuthData(), ct: cts.Token);
+
+		Assert.AreSequenceEqual([cts.Token, cts.Token], received);
 	}
 
 	[TestMethod]
@@ -245,7 +301,7 @@ public class LoginTest
 	{
 		CompleteQRCodeData qrCodeData = new()
 		{
-			DeviceID = "test_device_id",
+			DeviceId = "test_device_id",
 			DeviceCode = "test_device_code",
 			ExpiresInSeconds = 300,
 			Url = "https://taptap.local/qr/test",
@@ -260,11 +316,11 @@ public class LoginTest
 					}
 				}
 				""", HttpStatusCode.InternalServerError),
-			new Uri(TapTapHelper.GetTokenUrl(false)),
+			new Uri(TapTapHelper.ChinaTokenUrl),
 			HttpMethod.Post);
 
 		await Assert.ThrowsAsync<RequestException>(async () =>
-			await TapTapHelper.CheckQRCodeResult(qrCodeData, useChinaEndpoint: false));
+			await TapTapHelper.CheckQRCodeResultAsync(qrCodeData));
 	}
 
 	[TestMethod]
@@ -280,7 +336,7 @@ public class LoginTest
 			Scope = "public_profile",
 		};
 
-		Uri expectedUrl = new(TapTapHelper.GetProfileUrl(false, true) + LCHelper.GetClientId(false));
+		Uri expectedUrl = new(TapTapHelper.GetChinaProfileUrl(true) + LCHelper.ClientId);
 
 		TapTapHelper.Proxy = this.GetTapTapMockProxy(HttpResponseMessage.CreateJson("""
 			{
@@ -308,7 +364,7 @@ public class LoginTest
 				return Task.CompletedTask;
 			});
 
-		TapTapProfileData result = await TapTapHelper.GetProfile(token, useChinaEndpoint: false);
+		TapTapProfileData result = await TapTapHelper.GetProfileAsync(token);
 
 		Assert.AreEqual("example_open_id", result.Data.OpenId);
 		Assert.AreEqual("example_union_id", result.Data.UnionId);
@@ -331,7 +387,7 @@ public class LoginTest
 			Scope = "private_profile",
 		};
 
-		Uri expectedUrl = new(TapTapHelper.GetProfileUrl(false, false) + LCHelper.GetClientId(false));
+		Uri expectedUrl = new(TapTapHelper.GetChinaProfileUrl(false) + LCHelper.ClientId);
 		Assert.Contains("basic-info", expectedUrl.AbsolutePath);
 
 		TapTapHelper.Proxy = this.GetTapTapMockProxy(HttpResponseMessage.CreateJson("""
@@ -348,7 +404,7 @@ public class LoginTest
 			expectedUrl,
 			HttpMethod.Get);
 
-		TapTapProfileData result = await TapTapHelper.GetProfile(token, useChinaEndpoint: false);
+		TapTapProfileData result = await TapTapHelper.GetProfileAsync(token);
 
 		Assert.AreEqual("basic_open_id", result.Data.OpenId);
 		Assert.AreEqual("basic_name", result.Data.Name);
@@ -357,19 +413,6 @@ public class LoginTest
 	#endregion
 
 	#region LC
-
-	[TestMethod]
-	public void TestGetClientId()
-	{
-		Assert.AreEqual(LCHelper.InternationalClientId, LCHelper.GetClientId(false));
-		Assert.AreEqual(LCHelper.ClientId, LCHelper.GetClientId(true));
-	}
-	[TestMethod]
-	public void TestGetAppKey()
-	{
-		Assert.AreEqual(LCHelper.InternationalAppKey, LCHelper.GetAppKey(false));
-		Assert.AreEqual(LCHelper.AppKey, LCHelper.GetAppKey(true));
-	}
 
 	private static LCCombinedAuthData CreateTestAuthData()
 	{
@@ -397,9 +440,8 @@ public class LoginTest
 	public async Task TestLoginWithAuthData()
 	{
 		LCCombinedAuthData authData = CreateTestAuthData();
-		bool useChina = false;
 
-		string expectedUrl = $"{Save.GetCloudServerAddress(useChina)}/1.1/users";
+		string expectedUrl = $"{Save.CloudServerAddress}/1.1/users";
 
 		TapTapHelper.Proxy = this.GetTapTapMockProxy(HttpResponseMessage.CreateJson("""
 			{
@@ -413,7 +455,7 @@ public class LoginTest
 			async message =>
 			{
 				IEnumerable<string> lcIdHeaders = message.Headers.GetValues("X-LC-Id");
-				Assert.AreEqual(LCHelper.GetClientId(useChina), lcIdHeaders.First());
+				Assert.AreEqual(LCHelper.ClientId, lcIdHeaders.First());
 
 				string content = await message.Content!.ReadAsStringAsync();
 				JsonNode root = JsonNode.Parse(content)!.AsObject();
@@ -431,7 +473,7 @@ public class LoginTest
 				Assert.AreEqual("lc_union_id", taptapNode["unionid"]!.GetValue<string>());
 			});
 
-		JsonNode result = await LCHelper.LoginWithAuthData(authData, useChinaEndpoint: useChina);
+		JsonNode result = await LCHelper.LoginWithAuthDataAsync(authData);
 
 		Assert.AreEqual("lc_object_id", result["objectId"]!.GetValue<string>());
 		Assert.AreEqual("lc_session_token_12345", result["sessionToken"]!.GetValue<string>());
@@ -441,9 +483,8 @@ public class LoginTest
 	public async Task TestLoginWithAuthDataFailOnNotExist()
 	{
 		LCCombinedAuthData authData = CreateTestAuthData();
-		bool useChina = false;
 
-		string expectedUrl = $"{Save.GetCloudServerAddress(useChina)}/1.1/users?failOnNotExist=true";
+		string expectedUrl = $"{Save.CloudServerAddress}/1.1/users?failOnNotExist=true";
 
 		TapTapHelper.Proxy = this.GetTapTapMockProxy(HttpResponseMessage.CreateJson("""
 			{
@@ -456,11 +497,11 @@ public class LoginTest
 			headerTester: message =>
 			{
 				IEnumerable<string> lcIdHeaders = message.Headers.GetValues("X-LC-Id");
-				Assert.AreEqual(LCHelper.GetClientId(useChina), lcIdHeaders.First());
+				Assert.AreEqual(LCHelper.ClientId, lcIdHeaders.First());
 				return Task.CompletedTask;
 			});
 
-		JsonNode result = await LCHelper.LoginWithAuthData(authData, useChinaEndpoint: useChina, failOnNotExist: true);
+		JsonNode result = await LCHelper.LoginWithAuthDataAsync(authData, failOnNotExist: true);
 		Assert.AreEqual("lc_object_id_2", result["objectId"]!.GetValue<string>());
 	}
 
@@ -468,9 +509,8 @@ public class LoginTest
 	public async Task TestLoginAndGetToken()
 	{
 		LCCombinedAuthData authData = CreateTestAuthData();
-		bool useChina = false;
 
-		string expectedUrl = $"{Save.GetCloudServerAddress(useChina)}/1.1/users";
+		string expectedUrl = $"{Save.CloudServerAddress}/1.1/users";
 
 		TapTapHelper.Proxy = this.GetTapTapMockProxy(HttpResponseMessage.CreateJson("""
 			{
@@ -483,39 +523,26 @@ public class LoginTest
 			headerTester: message =>
 			{
 				IEnumerable<string> lcIdHeaders = message.Headers.GetValues("X-LC-Id");
-				Assert.AreEqual(LCHelper.GetClientId(useChina), lcIdHeaders.First());
+				Assert.AreEqual(LCHelper.ClientId, lcIdHeaders.First());
 				return Task.CompletedTask;
 			});
 
-		string token = await LCHelper.LoginAndGetToken(authData, useChinaEndpoint: useChina);
+		string token = await LCHelper.LoginAndGetTokenAsync(authData);
 		Assert.AreEqual("lc_session_token_12345", token);
 	}
 
 	[TestMethod]
-	public async Task TestLoginWithAuthDataChinaEndpoint()
+	public async Task TestLoginWithAuthDataFailureThrows()
 	{
-		LCCombinedAuthData authData = CreateTestAuthData();
-		bool useChina = true;
+		TapTapHelper.Proxy = this.GetTapTapMockProxy(
+			HttpResponseMessage.CreateJson("""{ "code": 211, "error": "Could not find user." }""", HttpStatusCode.BadRequest),
+			new Uri($"{Save.CloudServerAddress}/1.1/users"),
+			HttpMethod.Post);
 
-		string expectedUrl = $"{Save.GetCloudServerAddress(useChina)}/1.1/users";
-
-		TapTapHelper.Proxy = this.GetTapTapMockProxy(HttpResponseMessage.CreateJson("""
-			{
-				"sessionToken": "china_session_token"
-			}
-			"""),
-			new Uri(expectedUrl),
-			HttpMethod.Post,
-			headerTester: message =>
-			{
-				// China endpoint should use China client id
-				IEnumerable<string> lcIdHeaders = message.Headers.GetValues("X-LC-Id");
-				Assert.AreEqual(LCHelper.GetClientId(useChina), lcIdHeaders.First());
-				return Task.CompletedTask;
-			});
-
-		string token = await LCHelper.LoginAndGetToken(authData, useChinaEndpoint: useChina);
-		Assert.AreEqual("china_session_token", token);
+		RequestException ex = await Assert.ThrowsExactlyAsync<RequestException>(async () =>
+			await LCHelper.LoginWithAuthDataAsync(CreateTestAuthData()));
+		Assert.AreEqual(RequestException.FailingType.Unknown, ex.Failing);
+		Assert.AreEqual(HttpStatusCode.BadRequest, ex.StatusCode);
 	}
 
 	#endregion

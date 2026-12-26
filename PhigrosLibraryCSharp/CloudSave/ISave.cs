@@ -18,7 +18,7 @@ public interface ISave : IDisposable
 	/// </summary>
 	/// <param name="index">The index of the save to retrieve.</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
-	/// <returns>A <see cref="SaveContext"/> object containing the save data.</returns>
+	/// <returns>An <see cref="ISaveContext"/> containing the save data.</returns>
 	/// <exception cref="MaxValueArgumentOutOfRangeException">
 	/// Thrown if the specified index is out of range.
 	/// </exception>

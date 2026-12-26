@@ -9,11 +9,16 @@ public interface ISaveContext
 	/// <summary>
 	/// Modification of this save context in UTC time.
 	/// </summary>
-	DateTime ModificationTimeUTC { get; }
+	/// <remarks>
+	/// <see cref="SaveContext"/> takes this from <see cref="HttpModels.SaveInfo.ModifiedAt"/>.
+	/// <see cref="HttpModels.SaveInfo.Simplify"/> uses <see cref="HttpModels.SaveInfo.UpdatedAt"/> for its
+	/// modification time instead, so the two values can differ.
+	/// </remarks>
+	DateTime ModificationTimeUtc { get; }
 	/// <summary>
 	/// Creation of this save context in UTC time.
 	/// </summary>
-	DateTime CreationTimeUTC { get; }
+	DateTime CreationTimeUtc { get; }
 
 	/// <summary>
 	/// Reads the player's play summary.

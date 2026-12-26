@@ -1,6 +1,4 @@
-﻿using System.Data;
-using System.Net;
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -24,50 +22,28 @@ public static class TapTapHelper
 		.Replace(" ", "_", StringComparison.InvariantCultureIgnoreCase);
 
 	private static readonly HttpClient _client = new(SocketsHttpHandler.CreateFromLifeTime(TimeSpan.FromMinutes(2)));
-	private static readonly HttpClient _internationalClient = new(SocketsHttpHandler.CreateFromLifeTime(TimeSpan.FromMinutes(2)));
-
-	private static HttpClient GetClient(bool useChinaEndpoint)
-		=> useChinaEndpoint ? _client : _internationalClient;
 	#endregion
 
 	#region Endpoints
 	/// <summary>
 	/// When on WASM, you may need to set this property to have cors disabled. (Browser limit)
 	/// Or, when you just want to use a proxy.
+	/// <see cref="LCHelper"/> uses it for its requests too.
 	/// </summary>
-	public static Func<HttpClient, HttpRequestMessage, Task<HttpResponseMessage>>? Proxy { get; set; }
+	/// <remarks>
+	/// This is process-wide state and access to it is not synchronized. Set it once before making requests.
+	/// The delegate must be safe to call concurrently.
+	/// </remarks>
+	public static Func<HttpClient, HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? Proxy { get; set; }
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
-	public static string WebHost { get; } = @"https://accounts.tapapis.com";
 	public static string ChinaWebHost { get; } = @"https://accounts.tapapis.cn";
-	public static string AccountHost { get; } = @"https://accounts.taptap.io";
 	public static string ChinaAccountHost { get; } = @"https://accounts.taptap.com";
-	public static string ApiHost { get; } = @"https://open.tapapis.com";
 	public static string ChinaApiHost { get; } = @"https://open.tapapis.cn";
-	public static string CodeUrl => WebHost + @"/oauth2/v1/device/code";
 	public static string ChinaCodeUrl => ChinaWebHost + @"/oauth2/v1/device/code";
-	public static string TokenUrl => WebHost + @"/oauth2/v1/token";
 	public static string ChinaTokenUrl => ChinaWebHost + @"/oauth2/v1/token";
-	public static string AccountUrl => AccountHost + @"/authorize";
 	public static string ChinaAccountUrl => ChinaAccountHost + @"/authorize";
-
-	public static string GetWebHost(bool useChinaEndpoint)
-		=> useChinaEndpoint ? ChinaWebHost : WebHost;
-	public static string GetAccountHost(bool useChinaEndpoint)
-		=> useChinaEndpoint ? ChinaAccountHost : AccountHost;
-	public static string GetApiHost(bool useChinaEndpoint)
-		=> useChinaEndpoint ? ChinaApiHost : ApiHost;
-	public static string GetCodeUrl(bool useChinaEndpoint)
-		=> useChinaEndpoint ? ChinaCodeUrl : CodeUrl;
-	public static string GetTokenUrl(bool useChinaEndpoint)
-		=> useChinaEndpoint ? ChinaTokenUrl : TokenUrl;
-	public static string GetInternationalProfileUrl(bool havePublicProfile = true)
-		=> havePublicProfile ? ApiHost + "/account/profile/v1?client_id=" : ApiHost + "/account/basic-info/v1?client_id=";
 	public static string GetChinaProfileUrl(bool havePublicProfile = true)
 		=> havePublicProfile ? ChinaApiHost + "/account/profile/v1?client_id=" : ChinaApiHost + "/account/basic-info/v1?client_id=";
-	public static string GetProfileUrl(bool useChinaEndpoint, bool havePublicProfile = true)
-		=> useChinaEndpoint ? GetChinaProfileUrl(havePublicProfile) : GetInternationalProfileUrl(havePublicProfile);
-	public static string GetAccountUrl(bool useChinaEndpoint)
-		=> useChinaEndpoint ? ChinaAccountUrl : AccountUrl;
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
 	#endregion
 
@@ -77,6 +53,7 @@ public static class TapTapHelper
 	{
 		const string CharList = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
 		Span<char> @string = stackalloc char[128];
+		// Random.Shared mirrors the official client.
 		for (int i = 0; i < @string.Length; i++)
 		{
 			@string[i] = CharList[Random.Shared.Next(CharList.Length)];
@@ -95,11 +72,10 @@ public static class TapTapHelper
 	/// </summary>
 	/// <param name="callbackUrl">Callback url for user to redirect to when the login ended.
 	/// Usually you would be hosting a controller/listener to listen this url, 
-	/// and handle the code query passed to <see cref="HandleCallbackLogin(CallbackLoginData, string, bool, CancellationToken)"/>.</param>
-	/// <param name="useChinaEndpoint">Use China endpoints or not.</param>
+	/// and handle the code query passed to <see cref="HandleCallbackLoginAsync(CallbackLoginData, string, CancellationToken)"/>.</param>
 	/// <param name="permissions">Permissions to grant. Default: public_profile</param>
 	/// <returns>Callback login data to begin login with.</returns>
-	public static CallbackLoginData GenerateCallbackLoginUrl(string callbackUrl, bool useChinaEndpoint = true, string[]? permissions = null)
+	public static CallbackLoginData GenerateCallbackLoginUrl(string callbackUrl, string[]? permissions = null)
 	{
 		string codeVerifier = GenerateCodeVerifier();
 		string challenge = GetCodeChallenge(codeVerifier);
@@ -108,7 +84,7 @@ public static class TapTapHelper
 
 		Dictionary<string, string> data = new()
 		{
-			{ "client_id", LCHelper.GetClientId(useChinaEndpoint) },
+			{ "client_id", LCHelper.ClientId },
 			{ "response_type", "code" },
 			{ "redirect_uri", callbackUrl },
 			{ "state", state },
@@ -118,21 +94,20 @@ public static class TapTapHelper
 			{ "flow", "pc_localhost" }
 		};
 		return new(codeVerifier, callbackUrl, state, challenge, scope,
-			BuildUrl(GetAccountUrl(useChinaEndpoint), data));
+			BuildUrl(ChinaAccountUrl, data));
 	}
 	/// <summary>
 	/// Handle the callback login with the code received from the callback url.
 	/// </summary>
-	/// <param name="loginData">The login data generated by <see cref="GenerateCallbackLoginUrl(string, bool, string[])"/>.</param>
+	/// <param name="loginData">The login data generated by <see cref="GenerateCallbackLoginUrl(string, string[])"/>.</param>
 	/// <param name="code">Code parsed from your listener/controller. It is the code query parameter.</param>
-	/// <param name="useChinaEndpoint">Use China endpoints or not.</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>TapTap token data.</returns>
-	public static async Task<TapTapTokenData> HandleCallbackLogin(CallbackLoginData loginData, string code, bool useChinaEndpoint = true, CancellationToken ct = default)
+	public static async Task<TapTapTokenData> HandleCallbackLoginAsync(CallbackLoginData loginData, string code, CancellationToken ct = default)
 	{
 		Dictionary<string, string> @params = new()
 		{
-			{ "client_id", LCHelper.GetClientId(useChinaEndpoint) },
+			{ "client_id", LCHelper.ClientId },
 			{ "grant_type", "authorization_code" },
 			{ "secret_type", "hmac-sha-1" },
 			{ "code", code },
@@ -140,11 +115,11 @@ public static class TapTapHelper
 			{ "code_verifier", loginData.CodeVerifier }
 		};
 
+		// loginData.State is not compared with the callback's state, which mirrors the official client.
 		// the request method might go wrong since its not for this purpose but ill test first
 		return await Request(
-			GetTokenUrl(useChinaEndpoint),
+			ChinaTokenUrl,
 			HttpMethod.Post,
-			useChinaEndpoint,
 			LoginSerializationContext.Default.TapTapTokenData,
 			data: @params,
 			ct: ct);
@@ -154,16 +129,15 @@ public static class TapTapHelper
 	/// Request a url for user to login.
 	/// </summary>
 	/// <param name="permissions">Extra permissions to ask, provide <see langword="null"/> to use default permissions.</param>
-	/// <param name="useChinaEndpoint">Use China endpoints to login or not.</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>A completed collection of QRCode data. See <see cref="CompleteQRCodeData"/> for more information.</returns>
 	/// <seealso cref="CompleteQRCodeData"/>
-	public static async Task<CompleteQRCodeData> RequestLoginQrCode(string[]? permissions = null, bool useChinaEndpoint = true, CancellationToken ct = default)
+	public static async Task<CompleteQRCodeData> RequestLoginQRCodeAsync(string[]? permissions = null, CancellationToken ct = default)
 	{
 		string deviceId = GenerateDeviceId();
 		Dictionary<string, string> parameters = new()
 		{
-			{ "client_id", LCHelper.GetClientId(useChinaEndpoint) },
+			{ "client_id", LCHelper.ClientId },
 			{ "response_type", "device_code" },
 			{ "scope", string.Join(",", permissions ?? ["public_profile"]) },
 			{ "version", TapSDKVersion },
@@ -173,9 +147,8 @@ public static class TapTapHelper
 		};
 		return new(
 			await Request(
-				GetCodeUrl(useChinaEndpoint),
+				ChinaCodeUrl,
 				HttpMethod.Post,
-				useChinaEndpoint,
 				LoginSerializationContext.Default.PartialTapTapQRCodeData,
 				data: parameters,
 				ct: ct),
@@ -184,57 +157,49 @@ public static class TapTapHelper
 	/// <summary>
 	/// Check if the user has logged in through QRCode.
 	/// </summary>
-	/// <param name="qrCodeData">The completed QRCode data from <see cref="RequestLoginQrCode(string[], bool, CancellationToken)"/>.</param>
-	/// <param name="useChinaEndpoint">Use China endpoints to login or not.</param>
+	/// <param name="qrCodeData">The completed QRCode data from <see cref="RequestLoginQRCodeAsync(string[], CancellationToken)"/>.</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
-	/// <returns><see langword="null"/> if not verified, the token data if verified.</returns>
-	/// <exception cref="Exception">Received unknown response</exception>
-	public static async Task<TapTapTokenData?> CheckQRCodeResult(CompleteQRCodeData qrCodeData, bool useChinaEndpoint = true, CancellationToken ct = default)
+	/// <returns><see langword="null"/> if not verified yet, the token data if verified.</returns>
+	/// <exception cref="RequestException">The user denied the login, or an unknown response was received.</exception>
+	public static async Task<TapTapTokenData?> CheckQRCodeResultAsync(CompleteQRCodeData qrCodeData, CancellationToken ct = default)
 	{
 		Dictionary<string, string> data = new()
 		{
 			{ "grant_type", "device_token" },
-			{ "client_id", LCHelper.GetClientId(useChinaEndpoint) },
+			{ "client_id", LCHelper.ClientId },
 			{ "secret_type", "hmac-sha-1" },
 			{ "code", qrCodeData.DeviceCode },
 			{ "version", "1.0" },
 			{ "platform", "unity" },
-			{ "info", "{\"device_id\":\"" + qrCodeData.DeviceID + "\"}" }
+			{ "info", "{\"device_id\":\"" + qrCodeData.DeviceId + "\"}" }
 		};
 		try
 		{
 			TapTapTokenData token = await Request(
-				GetTokenUrl(useChinaEndpoint),
+				ChinaTokenUrl,
 				HttpMethod.Post,
-				useChinaEndpoint,
 				LoginSerializationContext.Default.TapTapTokenData,
 				data: data,
 				ct: ct);
 			return token;
 		}
-		catch (RequestException ex)
+		catch (RequestException ex) when (ex.Failing is FailingType.Pending or FailingType.Waiting or FailingType.None) // None shouldnt happen
 		{
-			if (ex.Failing == FailingType.None) // shouldnt happen
-				return null;
-			else if (ex.Failing == FailingType.Unknown)
-				throw;
-
 			return null;
 		}
 	}
 	/// <summary>
 	/// Get the profile data of the user.
 	/// </summary>
-	/// <param name="token">The token gotten from <see cref="CheckQRCodeResult(CompleteQRCodeData, bool, CancellationToken)"/>.</param>
-	/// <param name="useChinaEndpoint">Use China endpoints to login or not.</param>
+	/// <param name="token">The token gotten from <see cref="CheckQRCodeResultAsync(CompleteQRCodeData, CancellationToken)"/>.</param>
 	/// <param name="timestamp">[Unknown]</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>The TapTap user profile.</returns>
-	public static async Task<TapTapProfileData> GetProfile(TapTapTokenData.TokenData token, int timestamp = 0, bool useChinaEndpoint = true, CancellationToken ct = default)
+	public static async Task<TapTapProfileData> GetProfileAsync(TapTapTokenData.TokenData token, int timestamp = 0, CancellationToken ct = default)
 	{
 		token.EnsureNotNull();
 		bool hasPublicProfile = token.Scope.Contains("public_profile");
-		string url = GetProfileUrl(useChinaEndpoint, hasPublicProfile) + LCHelper.GetClientId(useChinaEndpoint);
+		string url = GetChinaProfileUrl(hasPublicProfile) + LCHelper.ClientId;
 		Uri uri = new(url);
 		int ts = timestamp;
 		if (ts == 0)
@@ -258,7 +223,6 @@ public static class TapTapHelper
 		TapTapProfileData response = await Request(
 			url,
 			HttpMethod.Get,
-			useChinaEndpoint,
 			LoginSerializationContext.Default.TapTapProfileData,
 			headers: headers,
 			ct: ct);
@@ -274,6 +238,7 @@ public static class TapTapHelper
 		string port,
 		int timestamp)
 	{
+		// Random.Shared mirrors the official client.
 		string nonce = Random.Shared.Next().ToString();
 
 		string normalizedString = $"{timestamp}\n{nonce}\n{method}\n{uri}\n{host}\n{port}\n\n";
@@ -293,16 +258,14 @@ public static class TapTapHelper
 	}
 	internal static async Task<TResponse> Request<TResponse>(string url, // why do we have 2 same helper doing this bruh
 			HttpMethod method,
-			bool useChinaEndpoint,
 			JsonTypeInfo<TResponse> typeInfo,
 			Dictionary<string, string>? headers = null,
 			Dictionary<string, string>? data = null,
 			Dictionary<string, string>? queryParams = null,
 			CancellationToken ct = default)
 	{
-		HttpClient client = GetClient(useChinaEndpoint);
 		url = BuildUrl(url, queryParams);
-		HttpRequestMessage request = new()
+		using HttpRequestMessage request = new()
 		{
 			RequestUri = new Uri(url),
 			Method = method,
@@ -315,20 +278,11 @@ public static class TapTapHelper
 			FormUrlEncodedContent requestContent = new(data);
 			request.Content = requestContent;
 		}
-		HttpResponseMessage response;
-		if (Proxy is not null)
-		{
-			response = await Proxy(client, request);
-		}
-		else
-		{
-			response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-		}
-		request.Dispose();
+		using HttpResponseMessage response = Proxy is not null
+			? await Proxy(_client, request, ct)
+			: await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
 
 		string resultString = await response.Content.ReadAsStringAsync(ct);
-		HttpStatusCode statusCode = response.StatusCode;
-		response.Dispose();
 
 		if (response.IsSuccessStatusCode)
 		{
@@ -344,7 +298,7 @@ public static class TapTapHelper
 			"" => FailingType.None,
 			_ => FailingType.Unknown
 		};
-		throw new RequestException(resultString, statusCode, type);
+		throw new RequestException(resultString, response.StatusCode, type);
 	}
 
 	private static string BuildUrl(string url, Dictionary<string, string>? queryParams)

@@ -1,5 +1,4 @@
-﻿using System.Net;
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -13,51 +12,42 @@ namespace PhigrosLibraryCSharp.CloudSave.Login;
 public static class LCHelper
 {
 	#region Constants/Definiton
+	// These are the game's public constants, not secrets.
 	internal const string AppKey = @"Qr9AEqtuoSVS3zeD6iVbM4ZC0AtkJcQ89tywVyi0";
 	internal const string ClientId = @"rAK3FfdieFob2Nn8Am";
 
-	internal const string InternationalAppKey = @"tG9CTm0LDD736k9HMM9lBZrbeBGRmUkjSfNLDNib";
-	internal const string InternationalClientId = @"kviehleldgxsagpozb";
-
-	internal static string GetClientId(bool isChina)
-		=> isChina ? ClientId : InternationalClientId;
-	internal static string GetAppKey(bool isChina)
-		=> isChina ? AppKey : InternationalAppKey;
-
 	private static Task<string> MD5HashHexStringDefaultGetter(string input, CancellationToken ct)
-		=> Task.FromResult(MD5.HashData(Encoding.UTF8.GetBytes(input)).ToHex());
+		=> Task.FromResult(Convert.ToHexStringLower(MD5.HashData(Encoding.UTF8.GetBytes(input))));
 	private static readonly HttpClient Client = new(SocketsHttpHandler.CreateFromLifeTime(TimeSpan.FromMinutes(2)))
 	{
 		BaseAddress = new(Save.CloudServerAddress)
 	};
-	private static readonly HttpClient InternationalClient = new(SocketsHttpHandler.CreateFromLifeTime(TimeSpan.FromMinutes(2)))
-	{
-		BaseAddress = new(Save.InternationalCloudServerAddress)
-	};
-	private static HttpClient GetClient(bool isChina)
-		=> isChina ? Client : InternationalClient;
 	#endregion
 
 	/// <summary>
 	/// A function to get MD5 hash string that can be changed if you are on unsupported platform (ex. WASM).
 	/// </summary>
+	/// <remarks>
+	/// This is process-wide state and access to it is not synchronized. Set it once before making requests.
+	/// The delegate must be safe to call concurrently.
+	/// </remarks>
 	public static Func<string, CancellationToken, Task<string>> GetMD5HashHexString { get; set; } = MD5HashHexStringDefaultGetter;
 
 	/// <summary>
-	/// Login with combined data of <see cref="TapTapHelper.GetProfile(TapTapTokenData.TokenData, int, bool, CancellationToken)"/>
-	/// and <see cref="TapTapHelper.CheckQRCodeResult(CompleteQRCodeData, bool, CancellationToken)"/>. <br/>
+	/// Login with combined data of <see cref="TapTapHelper.GetProfileAsync(TapTapTokenData.TokenData, int, CancellationToken)"/>
+	/// and <see cref="TapTapHelper.CheckQRCodeResultAsync(CompleteQRCodeData, CancellationToken)"/>. <br/>
 	/// See also: <see cref="LCCombinedAuthData(TapTapProfileData.ProfileData, TapTapTokenData.TokenData)"/>
 	/// </summary>
 	/// <param name="data">
-	/// Combined data of <see cref="TapTapHelper.GetProfile(TapTapTokenData.TokenData, int, bool, CancellationToken)"/>
-	/// and <see cref="TapTapHelper.CheckQRCodeResult(CompleteQRCodeData, bool, CancellationToken)"/>. <br/>
+	/// Combined data of <see cref="TapTapHelper.GetProfileAsync(TapTapTokenData.TokenData, int, CancellationToken)"/>
+	/// and <see cref="TapTapHelper.CheckQRCodeResultAsync(CompleteQRCodeData, CancellationToken)"/>. <br/>
 	/// See also: <see cref="LCCombinedAuthData(TapTapProfileData.ProfileData, TapTapTokenData.TokenData)"/>
 	/// </param>
-	/// <param name="useChinaEndpoint">Use China endpoints to login or not.</param>
 	/// <param name="failOnNotExist">[Unknown]</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>A <see cref="Dictionary{TKey, TValue}"/> containing the logged user information.</returns>
-	public static async Task<JsonNode> LoginWithAuthData(LCCombinedAuthData data, bool useChinaEndpoint = true, bool failOnNotExist = false, CancellationToken ct = default)
+	/// <exception cref="RequestException">The request failed.</exception>
+	public static async Task<JsonNode> LoginWithAuthDataAsync(LCCombinedAuthData data, bool failOnNotExist = false, CancellationToken ct = default)
 	{
 		JsonObject authData = new()
 		{
@@ -67,9 +57,8 @@ public static class LCHelper
 		JsonNode response = await Request<JsonNode, JsonObject>(
 			path,
 			HttpMethod.Post,
-			useChinaEndpoint,
 			LoginSerializationContext.Default.JsonNode,
-			headers: new() { ["X-LC-Id"] = useChinaEndpoint ? ClientId : InternationalClientId },
+			headers: new() { ["X-LC-Id"] = ClientId },
 			data: (new JsonObject()
 			{
 				{ "authData", authData }
@@ -80,22 +69,22 @@ public static class LCHelper
 		return response;
 	}
 	/// <summary>
-	/// Login with combined data of <see cref="TapTapHelper.GetProfile(TapTapTokenData.TokenData, int, bool, CancellationToken)"/>
-	/// and <see cref="TapTapHelper.CheckQRCodeResult(CompleteQRCodeData, bool, CancellationToken)"/>, then get the token. <br/>
+	/// Login with combined data of <see cref="TapTapHelper.GetProfileAsync(TapTapTokenData.TokenData, int, CancellationToken)"/>
+	/// and <see cref="TapTapHelper.CheckQRCodeResultAsync(CompleteQRCodeData, CancellationToken)"/>, then get the token. <br/>
 	/// See also: <see cref="LCCombinedAuthData(TapTapProfileData.ProfileData, TapTapTokenData.TokenData)"/>
 	/// </summary>
 	/// <param name="data">
-	/// Combined data of <see cref="TapTapHelper.GetProfile(TapTapTokenData.TokenData, int, bool, CancellationToken)"/>
-	/// and <see cref="TapTapHelper.CheckQRCodeResult(CompleteQRCodeData, bool, CancellationToken)"/>. <br/>
+	/// Combined data of <see cref="TapTapHelper.GetProfileAsync(TapTapTokenData.TokenData, int, CancellationToken)"/>
+	/// and <see cref="TapTapHelper.CheckQRCodeResultAsync(CompleteQRCodeData, CancellationToken)"/>. <br/>
 	/// See also: <see cref="LCCombinedAuthData(TapTapProfileData.ProfileData, TapTapTokenData.TokenData)"/>
 	/// </param>
-	/// <param name="useChinaEndpoint">Use China endpoints to login or not.</param>
 	/// <param name="failOnNotExist">[Unknown]</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>The session token of the user.</returns>
-	public static async Task<string> LoginAndGetToken(LCCombinedAuthData data, bool useChinaEndpoint = true, bool failOnNotExist = false, CancellationToken ct = default)
+	/// <exception cref="RequestException">The request failed.</exception>
+	public static async Task<string> LoginAndGetTokenAsync(LCCombinedAuthData data, bool failOnNotExist = false, CancellationToken ct = default)
 	{
-		JsonNode authData = await LoginWithAuthData(data, useChinaEndpoint, failOnNotExist, ct);
+		JsonNode authData = await LoginWithAuthDataAsync(data, failOnNotExist, ct);
 		string authDataDebugInfo = authData.ToJsonString();
 
 		return authData["sessionToken"].EnsureNotNull(authDataDebugInfo).GetValue<string>();
@@ -104,7 +93,6 @@ public static class LCHelper
 	internal static async Task<TResponse> Request<TResponse, TRequest>(
 		string path,
 		HttpMethod method,
-		bool useChinaEndpoint,
 		JsonTypeInfo<TResponse> typeInfo,
 		Dictionary<string, string>? headers = null,
 		(TRequest, JsonTypeInfo<TRequest>)? data = null,
@@ -112,15 +100,14 @@ public static class LCHelper
 		bool withAPIVersion = true,
 		CancellationToken ct = default)
 	{
-		HttpClient client = GetClient(useChinaEndpoint);
-		string url = BuildUrl(path, useChinaEndpoint, queryParams!, withAPIVersion);
-		HttpRequestMessage request = new()
+		string url = BuildUrl(path, queryParams!, withAPIVersion);
+		using HttpRequestMessage request = new()
 		{
 			RequestUri = new Uri(url),
 			Method = method,
 		};
 
-		await FillHeaders(request.Headers, useChinaEndpoint, headers, ct);
+		await FillHeaders(request.Headers, headers, ct);
 
 		string? content = null;
 		if (data != null)
@@ -131,31 +118,22 @@ public static class LCHelper
 			request.Content = requestContent;
 		}
 
-		HttpResponseMessage response;
-		if (TapTapHelper.Proxy is not null)
-		{
-			response = await TapTapHelper.Proxy(client, request);
-		}
-		else
-		{
-			response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-		}
-		request.Dispose();
+		using HttpResponseMessage response = TapTapHelper.Proxy is not null
+			? await TapTapHelper.Proxy(Client, request, ct)
+			: await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
 
 		string resultString = await response.Content.ReadAsStringAsync(ct);
-		HttpStatusCode statusCode = response.StatusCode;
-		response.Dispose();
 
 		if (response.IsSuccessStatusCode)
 		{
 			TResponse ret = JsonSerializer.Deserialize(resultString, typeInfo).EnsureNotNull(resultString);
 			return ret;
 		}
-		throw new HttpRequestException(resultString, null, statusCode);
+		throw new RequestException(resultString, response.StatusCode, RequestException.FailingType.Unknown);
 	}
-	private static string BuildUrl(string path, bool useChinaEndpoint, Dictionary<string, string> queryParams, bool withAPIVersion)
+	private static string BuildUrl(string path, Dictionary<string, string> queryParams, bool withAPIVersion)
 	{
-		StringBuilder urlSB = new(Save.GetCloudServerAddress(useChinaEndpoint));
+		StringBuilder urlSB = new(Save.CloudServerAddress);
 		if (withAPIVersion)
 			urlSB.Append("/1.1"); // https://github.com/leancloud/csharp-sdk/blob/master/Common/Common/LCCore.cs
 		urlSB.Append($"/{path}");
@@ -170,7 +148,7 @@ public static class LCHelper
 		}
 		return url;
 	}
-	private static async Task FillHeaders(HttpRequestHeaders headers, bool useChinaEndpoint, Dictionary<string, string>? reqHeaders = null, CancellationToken ct = default)
+	private static async Task FillHeaders(HttpRequestHeaders headers, Dictionary<string, string>? reqHeaders = null, CancellationToken ct = default)
 	{
 		// 额外 headers
 		if (reqHeaders != null)
@@ -182,7 +160,7 @@ public static class LCHelper
 		}
 		// 签名
 		long timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-		string data = $"{timestamp}{GetAppKey(useChinaEndpoint)}";
+		string data = $"{timestamp}{AppKey}";
 		string hash = await GetMD5HashHexString.Invoke(data, ct);
 		string sign = $"{hash},{timestamp}";
 		headers.Add("X-LC-Sign", sign);

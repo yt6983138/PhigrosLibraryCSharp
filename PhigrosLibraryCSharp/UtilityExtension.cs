@@ -15,21 +15,6 @@ internal static class UtilityExtension
 			throw new DebugArgumentNullException(paramName, additionalExceptionInfo);
 		return obj!;
 	}
-	internal static T[] QuickCopy<T>(T[] array)
-	{
-		T[] values = new T[array.Length];
-		array.CopyTo(values, 0);
-		return values;
-	}
-	internal static string ToHex(this byte[] bytes)
-	{
-		StringBuilder sb = new();
-		for (int i = 0; i < bytes.Length; i++)
-		{
-			sb.Append(bytes[i].ToString("x2"));
-		}
-		return sb.ToString();
-	}
 
 	internal static bool HasBit(this int value, int index)
 	{
@@ -70,9 +55,9 @@ internal static class UtilityExtension
 
 			self.Write(value);
 		}
-		internal unsafe void WriteEnum<TEnum>(TEnum value) where TEnum : unmanaged, Enum
+		internal void WriteEnum<TEnum>(TEnum value) where TEnum : unmanaged, Enum
 		{
-			Span<byte> buffer = stackalloc byte[sizeof(TEnum)];
+			Span<byte> buffer = stackalloc byte[Unsafe.SizeOf<TEnum>()];
 			MemoryMarshal.Write(buffer, value);
 			self.Write(buffer);
 		}
@@ -102,10 +87,10 @@ internal static class UtilityExtension
 			byte value = self.ReadByte();
 			return (value & (1 << index)) != 0;
 		}
-		internal unsafe TEnum ReadEnum<TEnum>() where TEnum : unmanaged, Enum
+		internal TEnum ReadEnum<TEnum>() where TEnum : unmanaged, Enum
 		{
-			Span<byte> buffer = stackalloc byte[sizeof(TEnum)];
-			self.Read(buffer);
+			Span<byte> buffer = stackalloc byte[Unsafe.SizeOf<TEnum>()];
+			self.ReadExactly(buffer);
 			return MemoryMarshal.Read<TEnum>(buffer);
 		}
 	}

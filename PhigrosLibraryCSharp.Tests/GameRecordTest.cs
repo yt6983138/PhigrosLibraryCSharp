@@ -21,9 +21,9 @@ public class GameRecordTest
 		(_, double rks2) = record.GetSortedListForRksMerged(DataModelTest._testConstantMap, DataModelTest._testNameMap);
 
 		Assert.HasCount(3, complete);
-		Assert.AreEqual("Alpha", complete[0].NameOrDefault);
-		Assert.AreEqual("Alpha", complete[1].NameOrDefault);
-		Assert.AreEqual("Beta", complete[2].NameOrDefault);
+		Assert.AreEqual("Alpha", complete[0].Name);
+		Assert.AreEqual("Alpha", complete[1].Name);
+		Assert.AreEqual("Beta", complete[2].Name);
 
 		Assert.IsGreaterThanOrEqualTo(sorted[1].Rks, sorted[0].Rks);
 		Assert.IsGreaterThanOrEqualTo(sorted[2].Rks, sorted[1].Rks);
@@ -32,6 +32,87 @@ public class GameRecordTest
 		Assert.AreEqual(ScoreStatus.Phi, phis[0].Score.Status);
 
 		Assert.AreEqual(rks, rks2);
+	}
+
+	[TestMethod]
+	public void TestGameRecordFromReaderSkipsTrailingBytes()
+	{
+		byte[] data = BuildRecords(
+			("SongA.0", [13, 0b0001, 0b0001, .. BitConverter.GetBytes(1000000), .. BitConverter.GetBytes(100f), 1, 2, 3]),
+			("SongB.0", [10, 0b0010, 0, .. BitConverter.GetBytes(970000), .. BitConverter.GetBytes(97f)]));
+
+		using BinaryReader reader = BinaryReader.FromArray(data, out _);
+		GameRecord record = GameRecord.FromReader(reader, 1);
+
+		Assert.HasCount(2, record.Records);
+		Assert.AreEqual(1000000, record.Records[0].Score);
+		Assert.AreEqual("SongB.0", record.Records[1].Id);
+		Assert.AreEqual(970000, record.Records[1].Score);
+		Assert.AreEqual(Difficulty.HD, record.Records[1].Difficulty);
+		Assert.IsFalse(reader.HasMore);
+	}
+
+	[TestMethod]
+	public void TestGameRecordFromReaderTooManyFlagsThrows()
+	{
+		byte[] data = BuildRecords(("SongA.0", [10, 0b0011, 0, .. BitConverter.GetBytes(970000), .. BitConverter.GetBytes(97f)]));
+
+		using BinaryReader reader = BinaryReader.FromArray(data, out _);
+		Assert.Throws<InvalidDataException>(() => GameRecord.FromReader(reader, 1));
+	}
+
+	[TestMethod]
+	public void TestGameRecordFromReaderTooShortForFlagsThrows()
+	{
+		byte[] data = BuildRecords(("SongA.0", [1, 0]));
+
+		using BinaryReader reader = BinaryReader.FromArray(data, out _);
+		Assert.Throws<InvalidDataException>(() => GameRecord.FromReader(reader, 1));
+	}
+
+	[TestMethod]
+	public void TestGameRecordFromReaderTruncatedThrows()
+	{
+		byte[] data = BuildRecords(("SongA.0", [10, 0b0001, 0, 1, 2]));
+
+		using BinaryReader reader = BinaryReader.FromArray(data, out _);
+		Assert.Throws<EndOfStreamException>(() => GameRecord.FromReader(reader, 1));
+	}
+
+	private static byte[] BuildRecords(params (string Id, byte[] Record)[] entries)
+	{
+		using MemoryStream ms = new();
+		using BinaryWriter writer = new(ms);
+
+		writer.Write7BitEncodedInt(entries.Length);
+		foreach ((string id, byte[] record) in entries)
+		{
+			writer.Write(id);
+			writer.Write(record);
+		}
+
+		return ms.ToArray();
+	}
+
+	[TestMethod]
+	[DataRow(95f)]
+	[DataRow(50f)]
+	public void TestGameRecordGetCompleteScoresUnknownChartThrows(float accuracy)
+	{
+		List<SongScore> scores =
+		[
+			new(950000, 95f, "SongA.0", false, Difficulty.IN),
+			new(950000, accuracy, "SongA.0", false, Difficulty.AT), // known song, unknown chart
+		];
+		GameRecord record = new(scores, 1);
+
+		KeyNotFoundException ex = Assert.Throws<KeyNotFoundException>(
+			() => record.GetCompleteScores(DataModelTest._testConstantMap, DataModelTest._testNameMap).ToList());
+
+		Assert.Contains("SongA.0", ex.Message);
+		Assert.Contains("AT", ex.Message);
+		Assert.Throws<KeyNotFoundException>(
+			() => record.GetSortedListForRks(DataModelTest._testConstantMap, DataModelTest._testNameMap));
 	}
 
 	[TestMethod]

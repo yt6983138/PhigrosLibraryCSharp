@@ -1,4 +1,5 @@
 using PhigrosLibraryCSharp.CloudSave;
+using PhigrosLibraryCSharp.CloudSave.HttpModels;
 
 namespace PhigrosLibraryCSharp.Tests;
 
@@ -460,5 +461,38 @@ public class DataModelTest
 		Assert.AreEqual(100, flag.ReadPayload(GameKeyFlagType.HasUnlockedSingle));
 		Assert.AreEqual(200, flag.ReadPayload(GameKeyFlagType.HasUnlockedIllustration));
 		Assert.AreEqual(2, flag.PayloadCount);
+	}
+
+	[TestMethod]
+	public void TestGameKeyFlagConstructorShortPayloadThrows()
+	{
+		byte type = (byte)(GameKeyFlagType.HasUnlockedSingle | GameKeyFlagType.HasUnlockedIllustration);
+
+		Assert.Throws<InvalidDataException>(() => new GameKeyFlag(type, [100]));
+	}
+
+	[TestMethod]
+	public void TestGameKeyFlagFromReaderZeroLengthThrows()
+	{
+		using BinaryReader reader = BinaryReader.FromArray([0], out _);
+
+		Assert.Throws<InvalidDataException>(() => GameKeyFlag.FromReader(reader, 0));
+	}
+
+	[TestMethod]
+	public void TestGameKeyFlagFromReaderTruncatedThrows()
+	{
+		using BinaryReader reader = BinaryReader.FromArray([3, (byte)GameKeyFlagType.HasUnlockedSingle, 1], out _);
+
+		Assert.Throws<EndOfStreamException>(() => GameKeyFlag.FromReader(reader, 0));
+	}
+
+	[TestMethod]
+	public void TestGameKeyFromReaderTruncatedKeyThrows()
+	{
+		// one entry whose key claims 5 bytes, but only 2 follow
+		using BinaryReader reader = BinaryReader.FromArray([1, 5, (byte)'a', (byte)'b'], out _);
+
+		Assert.Throws<EndOfStreamException>(() => GameKey.FromReader(reader, 0));
 	}
 }
