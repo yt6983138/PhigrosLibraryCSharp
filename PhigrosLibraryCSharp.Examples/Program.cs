@@ -122,7 +122,7 @@ internal class Program
 		GameRecord records = ctx.ReadGameRecord();
 
 		int i = 0;
-		Console.WriteLine(records.GetSortedListForRks(difficulties, null!) // using null to ignore name, since we are not showing it
+		Console.WriteLine(records.GetSortedListForRks(difficulties, new Dictionary<string, string>()) // empty name map, since we are not showing names
 			.OtherScores.Take(5).Select(x => $"{++i}:\n{x.Score}, RKS: {x.Rks}").Join("\n\n"));
 	}
 }

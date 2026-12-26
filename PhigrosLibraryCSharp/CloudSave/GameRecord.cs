@@ -35,10 +35,19 @@ public class GameRecord : IPhigrosCustomSerialization<GameRecord>
 	/// </summary>
 	/// <param name="constantMap">Map to get chart constant from.</param>
 	/// <param name="nameMap">Map to get name from.</param>
-	/// <returns></returns>
+	/// <returns>The complete scores, built lazily in the order of <see cref="Records"/>. 
+	/// Songs missing from <paramref name="nameMap"/> use the song id as name.</returns>
+	/// <exception cref="KeyNotFoundException">Thrown during enumeration if <paramref name="constantMap"/> 
+	/// has no chart constant for a record, regardless of its accuracy.</exception>
 	public IEnumerable<CompleteScore> GetCompleteScores(IReadOnlyDictionary<ChartConstantKey, float> constantMap, IReadOnlyDictionary<string, string> nameMap)
 	{
-		return this.Records.Select(x => new CompleteScore(x, constantMap, nameMap));
+		return this.Records.Select(x =>
+		{
+			if (!constantMap.TryGetValue(new(x.Id, x.Difficulty), out float constant))
+				throw new KeyNotFoundException($"No chart constant for song id '{x.Id}', difficulty {x.Difficulty}.");
+
+			return new CompleteScore(x, constant, nameMap.TryGetValue(x.Id, out string? name) ? name : x.Id);
+		});
 	}
 	/// <summary>
 	/// Sorts the records and returns the phis and the RKS.

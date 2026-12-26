@@ -21,9 +21,9 @@ public class GameRecordTest
 		(_, double rks2) = record.GetSortedListForRksMerged(DataModelTest._testConstantMap, DataModelTest._testNameMap);
 
 		Assert.HasCount(3, complete);
-		Assert.AreEqual("Alpha", complete[0].NameOrDefault);
-		Assert.AreEqual("Alpha", complete[1].NameOrDefault);
-		Assert.AreEqual("Beta", complete[2].NameOrDefault);
+		Assert.AreEqual("Alpha", complete[0].Name);
+		Assert.AreEqual("Alpha", complete[1].Name);
+		Assert.AreEqual("Beta", complete[2].Name);
 
 		Assert.IsGreaterThanOrEqualTo(sorted[1].Rks, sorted[0].Rks);
 		Assert.IsGreaterThanOrEqualTo(sorted[2].Rks, sorted[1].Rks);
@@ -92,6 +92,27 @@ public class GameRecordTest
 		}
 
 		return ms.ToArray();
+	}
+
+	[TestMethod]
+	[DataRow(95f)]
+	[DataRow(50f)]
+	public void TestGameRecordGetCompleteScoresUnknownChartThrows(float accuracy)
+	{
+		List<SongScore> scores =
+		[
+			new(950000, 95f, "SongA.0", false, Difficulty.IN),
+			new(950000, accuracy, "SongA.0", false, Difficulty.AT), // known song, unknown chart
+		];
+		GameRecord record = new(scores, 1);
+
+		KeyNotFoundException ex = Assert.Throws<KeyNotFoundException>(
+			() => record.GetCompleteScores(DataModelTest._testConstantMap, DataModelTest._testNameMap).ToList());
+
+		Assert.Contains("SongA.0", ex.Message);
+		Assert.Contains("AT", ex.Message);
+		Assert.Throws<KeyNotFoundException>(
+			() => record.GetSortedListForRks(DataModelTest._testConstantMap, DataModelTest._testNameMap));
 	}
 
 	[TestMethod]
