@@ -1,5 +1,6 @@
 ﻿using PhigrosLibraryCSharp.CloudSave.HttpModels;
 using PhigrosLibraryCSharp.CloudSave.Login;
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -114,14 +115,17 @@ public class Save : ISave
 	/// </summary>
 	/// <param name="sessionToken">Session token gotten from .userdata or somewhere else like 
 	/// <see cref="LCHelper.LoginAndGetTokenAsync(LCCombinedAuthData, bool, CancellationToken)"/>.</param>
+	/// <exception cref="ArgumentNullException">Thrown if the token is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentException">Thrown if the token format is invalid.</exception>
 	public Save(string sessionToken)
 	{
+		ArgumentNullException.ThrowIfNull(sessionToken);
 		sessionToken = sessionToken.Trim();
-		this.SessionToken = sessionToken;
 
 		if (!IsSemanticallyValidToken(sessionToken))
 			throw new ArgumentException("Invalid token.", nameof(sessionToken));
+
+		this.SessionToken = sessionToken;
 	}
 
 	/// <summary>
@@ -129,10 +133,10 @@ public class Save : ISave
 	/// </summary>
 	/// <param name="sessionToken">The Phigros session token.</param>
 	/// <returns><see langword="true"/> if the token is semantically correct, otherwise <see langword="false"/>.</returns>
-	public static bool IsSemanticallyValidToken(string sessionToken)
+	public static bool IsSemanticallyValidToken([NotNullWhen(true)] string? sessionToken)
 	{
-		return sessionToken.Length == 25 &&
-			sessionToken.All(char.IsLetterOrDigit);
+		return sessionToken?.Length == 25 &&
+			sessionToken.All(char.IsAsciiLetterOrDigit);
 	}
 
 	private static string BuildQueryString(string url, ICollection<KeyValuePair<string, string>> queries)

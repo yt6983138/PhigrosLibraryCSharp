@@ -83,12 +83,31 @@ public class SaveTest
 	}
 
 	[TestMethod]
+	public void TestConstructorNullToken()
+	{
+		Assert.ThrowsExactly<ArgumentNullException>(() => new Save(null!));
+	}
+
+	[DataRow("")]
+	[DataRow("tooShort")]
+	[DataRow("some@sus#symbols!=)()*&&#")]
+	[TestMethod]
+	public void TestConstructorInvalidToken(string token)
+	{
+		Assert.ThrowsExactly<ArgumentException>(() => new Save(token));
+	}
+
+	[TestMethod]
 	public void TestTokenSemantics()
 	{
 		Assert.IsFalse(Save.IsSemanticallyValidToken("not  validvalidvalidvalid"));
 		Assert.IsFalse(Save.IsSemanticallyValidToken("too1loooooooooooooooooooog"));
 		Assert.IsFalse(Save.IsSemanticallyValidToken("too1shoooooooooooooooort"));
 		Assert.IsFalse(Save.IsSemanticallyValidToken("some@sus#symbols!=)()*&&#"));
+		Assert.IsFalse(Save.IsSemanticallyValidToken(null));
+		// non-ASCII letter (U+00E9) and digit (U+0661), 25 chars each
+		Assert.IsFalse(Save.IsSemanticallyValidToken("\u00e9ullyValidTokenTokenToken"));
+		Assert.IsFalse(Save.IsSemanticallyValidToken("\u0661234567890123456789012345"));
 
 		Assert.IsTrue(Save.IsSemanticallyValidToken("FullyValidTokenTokenToken"));
 		Assert.IsTrue(Save.IsSemanticallyValidToken("1234567890123456789012345"));
