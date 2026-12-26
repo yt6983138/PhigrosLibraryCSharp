@@ -358,4 +358,15 @@ public class UtilityTest
 
 		ms.Dispose();
 	}
+
+	[TestMethod]
+	public void TestReadEnumTruncatedThrows()
+	{
+		byte[] data = [1, 2];
+		using BinaryReader reader = BinaryReader.FromArray(data, out MemoryStream ms);
+
+		Assert.Throws<EndOfStreamException>(() => reader.ReadEnum<TestIntEnum>());
+
+		ms.Dispose();
+	}
 }

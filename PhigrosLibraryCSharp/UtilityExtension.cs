@@ -105,7 +105,7 @@ internal static class UtilityExtension
 		internal unsafe TEnum ReadEnum<TEnum>() where TEnum : unmanaged, Enum
 		{
 			Span<byte> buffer = stackalloc byte[sizeof(TEnum)];
-			self.Read(buffer);
+			self.ReadExactly(buffer);
 			return MemoryMarshal.Read<TEnum>(buffer);
 		}
 	}

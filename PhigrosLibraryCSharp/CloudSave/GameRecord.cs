@@ -1,4 +1,5 @@
 ﻿using PhigrosLibraryCSharp;
+using System.Buffers.Binary;
 
 namespace PhigrosLibraryCSharp.CloudSave;
 
@@ -91,24 +92,33 @@ public class GameRecord : IPhigrosCustomSerialization<GameRecord>
 		List<RawRecord> scores = [];
 		byte recordLength = reader.ReadByte();
 
-		byte difficultyExistFlag = reader.ReadByte();
-		byte fullComboFlag = reader.ReadByte();
+		byte[] record = new byte[recordLength];
+		reader.ReadExactly(record);
 
-		int readLength = sizeof(byte) * 2; // includes the two flags
-		for (byte i = 0; readLength < recordLength; i++)
+		int offset = sizeof(byte) * 2; // includes the two flags
+		if (recordLength < offset)
+			throw new InvalidDataException($"Record length {recordLength} is too short to hold the flags");
+
+		byte difficultyExistFlag = record[0];
+		byte fullComboFlag = record[1];
+
+		for (byte i = 0; i < 8; i++)
 		{
 			if (!difficultyExistFlag.HasBit(i))
 				continue;
 
-			int score = reader.ReadInt32();
-			float acc = reader.ReadSingle();
+			if (recordLength - offset < sizeof(int) + sizeof(float))
+				throw new InvalidDataException($"Record length {recordLength} is too short for the scores claimed by difficulty flag {difficultyExistFlag}");
+
+			int score = BinaryPrimitives.ReadInt32LittleEndian(record.AsSpan(offset));
+			float acc = BinaryPrimitives.ReadSingleLittleEndian(record.AsSpan(offset + sizeof(int)));
 
 			if (acc > 100 || acc < 0)
 				throw new InvalidDataException($"Invalid accuracy value {acc}, score {score} found");
 
 			scores.Add(new(score, acc, fullComboFlag.HasBit(i), i));
 
-			readLength += sizeof(int) + sizeof(float);
+			offset += sizeof(int) + sizeof(float);
 		}
 		return scores;
 	}

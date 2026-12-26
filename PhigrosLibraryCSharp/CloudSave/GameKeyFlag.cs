@@ -71,6 +71,7 @@ public struct GameKeyFlag : IPhigrosCustomSerialization<GameKeyFlag>
 	/// </summary>
 	/// <param name="packedFlag">The packed flag data representing the types of the payload.</param>
 	/// <param name="data">The raw payload data to initialize the <see cref="GameKeyFlag"/>.</param>
+	/// <exception cref="InvalidDataException">Thrown when <paramref name="data"/> is shorter than the payload <paramref name="packedFlag"/> claims.</exception>
 	public GameKeyFlag(byte packedFlag, byte[] data)
 	{
 		this.Type = (GameKeyFlagType)packedFlag;
@@ -79,6 +80,9 @@ public struct GameKeyFlag : IPhigrosCustomSerialization<GameKeyFlag>
 		for (int i = 0; i < 8; i++)
 		{
 			if ((packedFlag & (1 << i)) == 0) continue;
+
+			if (flagCount >= data.Length)
+				throw new InvalidDataException($"Flag type {packedFlag} needs more than the {data.Length} payload bytes given");
 
 			byte payload = data[flagCount];
 			this.Payload |= (ulong)payload << (i * 8);
@@ -90,8 +94,9 @@ public struct GameKeyFlag : IPhigrosCustomSerialization<GameKeyFlag>
 	/// Create a new instance of <see cref="GameKeyFlag"/> with the given raw flag data.
 	/// </summary>
 	/// <param name="data">The raw data containing the types and payload to initialize the <see cref="GameKeyFlag"/>.</param>
+	/// <exception cref="InvalidDataException">Thrown when <paramref name="data"/> is empty or shorter than its types claim.</exception>
 	public GameKeyFlag(byte[] data)
-		: this(data[0], data[1..]) { }
+		: this(data.Length == 0 ? throw new InvalidDataException("The flag data is empty") : data[0], data[1..]) { }
 
 	/// <summary>
 	/// 
@@ -161,7 +166,8 @@ public struct GameKeyFlag : IPhigrosCustomSerialization<GameKeyFlag>
 	public static GameKeyFlag FromReader(BinaryReader reader, byte objectVersion)
 	{
 		byte length = reader.ReadByte();
-		byte[] rawFlags = reader.ReadBytes(length);
+		byte[] rawFlags = new byte[length];
+		reader.ReadExactly(rawFlags);
 		return new(rawFlags);
 	}
 	/// <inheritdoc/>
