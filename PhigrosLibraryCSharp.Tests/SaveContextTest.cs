@@ -19,7 +19,7 @@ public class SaveContextTest
 	[TestInitialize]
 	public void TestInitialize()
 	{
-		this._testZip1 = File.ReadAllBytes("CloudSaveExample1.zip");
+		this._testZip1 = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "CloudSaveExample1.zip"));
 	}
 
 	private async Task<SaveContext> PrepareSaveContext(string summary = "BVoBW65xQVEQ5re35LmxLUNvbmZ1c2lvbmYAWQBFAIQASgAcAMYATwAVAA0AAQABAA==")
@@ -37,6 +37,7 @@ public class SaveContextTest
 		}, this._decryptor);
 	}
 
+	[TestMethod]
 	public async Task TestSaveToZipRoundTrip()
 	{
 		SaveContext oldContext = await this.PrepareSaveContext();

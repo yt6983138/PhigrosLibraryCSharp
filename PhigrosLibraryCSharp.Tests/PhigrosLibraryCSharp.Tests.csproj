@@ -36,7 +36,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<Folder Include="TestData\" />
+		<None Update="CloudSaveExample1.zip" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
 </Project>
