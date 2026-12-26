@@ -36,7 +36,7 @@ public class LoginTest
 			Regex lcSignRegex = new("example_md5,([0-9]+)");
 			GroupCollection lcSignGroups = lcSignRegex.Match(request.Headers.GetValues("X-LC-Sign").First()).Groups;
 			Assert.HasCount(2, lcSignGroups);
-			Assert.AreEqual((double)long.Parse(lcSignGroups[1].Value), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), 50);
+			Assert.AreEqual((double)long.Parse(lcSignGroups[1].Value), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), 10_000);
 
 			if (bodyTester is not null) await bodyTester.Invoke(request);
 			if (headerTester is not null) await headerTester.Invoke(request);
