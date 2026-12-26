@@ -1,0 +1,29 @@
+name: "Build and test"
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Restore
+      run: dotnet restore "PhigrosLibraryCSharp.sln"
+
+    - name: Build
+      run: dotnet build "PhigrosLibraryCSharp.sln" --configuration Debug --nologo --verbosity minimal
+
+    - name: Test
+      run: dotnet test "PhigrosLibraryCSharp.sln" --configuration Debug --nologo --filter "TestCategory!=Manual"
