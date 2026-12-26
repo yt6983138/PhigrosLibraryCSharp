@@ -13,10 +13,10 @@ PhigrosLibraryCSharp is a public .NET library, published on NuGet. The solution 
 
 - Work from the repository root. Check `git status` first.
 - Match the existing style: tabs, file-scoped namespaces, `this.` qualification, `#region` blocks, XML docs on every public member (`GenerateDocumentationFile` is on), nullable enabled, source-generated `JsonSerializerContext` (the library is AOT-compatible; do not add reflection-based serialization).
-- Never open or print any `Secret.cs` (gitignored by `**/Secret.cs`), and exclude it from searches. The tests reference one, so they do not compile without a local copy. If it is missing, report that.
+- Never open or print any `Secret.cs` (gitignored by `**/Secret.cs`), and exclude it from searches. The library, tests and examples build without one.
 - Never run tests in `TestCategory("Manual")`. They are integration tests against live services and only the owner runs them. The filter below is mandatory.
 - Do not run the examples program or other code that contacts live services.
-- Do not pack or publish. The solution build writes a `.nupkg` into the gitignored `output/bin`; that is expected and is not a release.
+- Do not pack or publish. A Release build writes a `.nupkg` and `.snupkg` into the gitignored `output/bin`; that is not a release.
 
 ## Verification
 
