@@ -41,56 +41,6 @@ public class UtilityTest
 	}
 
 	[TestMethod]
-	public void TestQuickCopyCreatesIndependentCopy()
-	{
-		int[] original = [1, 2, 3];
-		int[] copy = UtilityExtension.QuickCopy(original);
-
-		copy[0] = 99;
-		Assert.AreEqual(1, original[0]);
-		Assert.AreEqual(99, copy[0]);
-	}
-
-	[TestMethod]
-	public void TestQuickCopyEmptyArrayReturnsEmpty()
-	{
-		int[] original = [];
-		int[] copy = UtilityExtension.QuickCopy(original);
-
-		Assert.IsEmpty(copy);
-	}
-
-	[TestMethod]
-	public void TestQuickCopyStringArrayCopiesCorrectly()
-	{
-		string[] original = ["hello", "world", "test"];
-		string[] copy = UtilityExtension.QuickCopy(original);
-
-		Assert.HasCount(original.Length, copy);
-		for (int i = 0; i < original.Length; i++)
-		{
-			Assert.AreEqual(original[i], copy[i]);
-		}
-	}
-
-	[TestMethod]
-	public void TestToHexEmptyArrayReturnsEmpty()
-	{
-		byte[] bytes = [];
-		string result = bytes.ToHex();
-		Assert.AreEqual("", result);
-	}
-
-	[TestMethod]
-	public void TestToHexMixedBytesReturnsHex()
-	{
-		byte[] bytes = [0xAB, 0xCD, 0xEF, 0x12, 0x34, 0x56];
-		string result = bytes.ToHex();
-		Assert.AreEqual("abcdef123456", result);
-	}
-
-
-	[TestMethod]
 	public void TestHasBit()
 	{
 		byte value = 0b00010101;

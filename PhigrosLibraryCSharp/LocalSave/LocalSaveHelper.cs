@@ -125,7 +125,7 @@ public static class LocalSaveHelper
 	}
 	private static void ShiftRows(ref byte[] state)
 	{
-		byte[] tempState = UtilityExtension.QuickCopy(state);
+		byte[] tempState = [.. state];
 		for (byte i = 0; i < 16; i++)
 		{
 			state[i] = tempState[tempArray[i]];

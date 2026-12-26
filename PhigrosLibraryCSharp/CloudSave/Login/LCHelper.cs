@@ -16,7 +16,7 @@ public static class LCHelper
 	internal const string ClientId = @"rAK3FfdieFob2Nn8Am";
 
 	private static Task<string> MD5HashHexStringDefaultGetter(string input, CancellationToken ct)
-		=> Task.FromResult(MD5.HashData(Encoding.UTF8.GetBytes(input)).ToHex());
+		=> Task.FromResult(Convert.ToHexStringLower(MD5.HashData(Encoding.UTF8.GetBytes(input))));
 	private static readonly HttpClient Client = new(SocketsHttpHandler.CreateFromLifeTime(TimeSpan.FromMinutes(2)))
 	{
 		BaseAddress = new(Save.CloudServerAddress)
