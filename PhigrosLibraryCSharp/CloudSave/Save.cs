@@ -17,18 +17,6 @@ public class Save : ISave
 	/// The address of Phigros' save server.
 	/// </summary>
 	public const string CloudServerAddress = @"https://rak3ffdi.cloud.tds1.tapapis.cn";
-	/// <summary>
-	/// The address of Phigros' save server (International)
-	/// </summary>
-	public const string InternationalCloudServerAddress = @"https://kviehlel.cloud.ap-sg.tapapis.com";
-	/// <summary>
-	/// Gets the cloud server address based on the endpoint.
-	/// </summary>
-	/// <param name="useChinaEndpoint">If <see langword="true"/>, returns the China endpoint; otherwise, returns the international endpoint.</param>
-	/// <returns>The cloud server address as a string.</returns>
-	public static string GetCloudServerAddress(bool useChinaEndpoint)
-		=> useChinaEndpoint ? CloudServerAddress : InternationalCloudServerAddress;
-
 	internal const string CloudMeAddress = @"/1.1/users/me";
 	internal const string CloudGameSaveAddress = @"/1.1/classes/_GameSave";
 	internal const string CloudAESKey = @"6Jaa0qVAJZuXkZCLiOa/Ax5tIZVu+taKUN1V1nqwkks=";
@@ -37,10 +25,8 @@ public class Save : ISave
 	internal static readonly byte[] Iv = Convert.FromBase64String(CloudAESIV);
 	internal static readonly byte[] Key = Convert.FromBase64String(CloudAESKey);
 
-	internal static string GetAddress(string address, bool useInternational)
-		=> (useInternational ? InternationalCloudServerAddress : CloudServerAddress) + address;
 	internal string GetAddress(string address)
-		=> GetAddress(address, this.IsInternational);
+		=> CloudServerAddress + address;
 	#endregion
 
 	#region Default implementations
@@ -105,10 +91,6 @@ public class Save : ISave
 	/// The user's session token.
 	/// </summary>
 	public string SessionToken { get; private init; }
-	/// <summary>
-	/// Indicates whether the save is for the international server or not.
-	/// </summary>
-	public bool IsInternational { get; private init; }
 
 	/// <summary>
 	/// Custom request handler that can be used to intercept requests to the cloud server. 
@@ -131,13 +113,11 @@ public class Save : ISave
 	/// Initialize the helper. Warning: Only check token semantically, does NOT do a connect test.
 	/// </summary>
 	/// <param name="sessionToken">Session token gotten from .userdata or somewhere else like 
-	/// <see cref="LCHelper.LoginAndGetToken(LCCombinedAuthData, bool, bool, CancellationToken)"/>.</param>
-	/// <param name="isInternational">Use international server or not.</param>
+	/// <see cref="LCHelper.LoginAndGetToken(LCCombinedAuthData, bool, CancellationToken)"/>.</param>
 	/// <exception cref="ArgumentException">Thrown if the token format is invalid.</exception>
-	public Save(string sessionToken, bool isInternational)
+	public Save(string sessionToken)
 	{
 		sessionToken = sessionToken.Trim();
-		this.IsInternational = isInternational;
 		this.SessionToken = sessionToken;
 
 		if (!IsSemanticallyValidToken(sessionToken))
@@ -194,8 +174,8 @@ public class Save : ISave
 	protected HttpRequestMessage CreateDefaultMessage(HttpMethod method, string address)
 	{
 		HttpRequestMessage message = new(method, address);
-		message.Headers.Add("X-LC-Id", this.IsInternational ? LCHelper.InternationalClientId : LCHelper.ClientId);
-		message.Headers.Add("X-LC-Key", this.IsInternational ? LCHelper.InternationalAppKey : LCHelper.AppKey);
+		message.Headers.Add("X-LC-Id", LCHelper.ClientId);
+		message.Headers.Add("X-LC-Key", LCHelper.AppKey);
 		message.Headers.Add("User-Agent", "LeanCloud-CSharp-SDK/1.0.3");
 		message.Headers.Add("Accept", "application/json");
 		message.Headers.Add("X-LC-Session", this.SessionToken);

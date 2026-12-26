@@ -51,7 +51,7 @@ public class SaveIntegrationTest
 	[TestMethod]
 	public async Task TestSaveToZip()
 	{
-		Save save = new(GetToken(), false);
+		Save save = new(GetToken());
 
 		SaveInfo saveInfo = (await save.GetSaveInfoFromCloudAsync()).Results[0];
 		byte[] rawZip = await save.GetSaveZipAsync(saveInfo.Simplify());
@@ -76,7 +76,7 @@ public class SaveIntegrationTest
 	[TestMethod]
 	public async Task TestSerialization()
 	{
-		Save save = new(GetToken(), false);
+		Save save = new(GetToken());
 		SaveContext ctx = await save.GetSaveContextAsync(0);
 
 		GameProgress progress = ctx.ReadGameProgress();

@@ -68,7 +68,7 @@ internal class Program
 	private static async Task ShowMiscInfo()
 	{
 		Console.WriteLine("What is your phigros token? (can be acquired from example 1)");
-		Save save = new(Console.ReadLine()!.Trim(), false);
+		Save save = new(Console.ReadLine()!.Trim());
 
 		SaveContext ctx = await save.GetSaveContextAsync(0);
 
@@ -86,7 +86,7 @@ internal class Program
 	private static async Task ShowBest5()
 	{
 		Console.WriteLine("What is your phigros token? (can be acquired from example 1)");
-		Save save = new(Console.ReadLine()!.Trim(), false);
+		Save save = new(Console.ReadLine()!.Trim());
 		Console.WriteLine("Where is difficulty.tsv?");
 		string tsvPath = Console.ReadLine()!;
 

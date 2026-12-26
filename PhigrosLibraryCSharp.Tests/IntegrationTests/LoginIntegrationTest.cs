@@ -5,7 +5,7 @@ namespace PhigrosLibraryCSharp.Tests.IntegrationTests;
 
 [TestClass]
 [TestCategory("Manual")]
-public class LoginIntegrationTest // TODO: Add international test
+public class LoginIntegrationTest
 {
 	private TapTapTokenData? _data;
 	private TapTapProfileData? _profile;
@@ -14,19 +14,13 @@ public class LoginIntegrationTest // TODO: Add international test
 	[TestMethod]
 	public async Task TestChinaMode()
 	{
-		await this.TestTapTapHelper(false);
-		await this.TestLCHelper(false);
-	}
-	[TestMethod]
-	public async Task TestInternationalMode()
-	{
-		await this.TestTapTapHelper(true);
-		await this.TestLCHelper(true);
+		await this.TestTapTapHelper();
+		await this.TestLCHelper();
 	}
 
-	private async Task TestTapTapHelper(bool useChinaEndpoint)
+	private async Task TestTapTapHelper()
 	{
-		CompleteQRCodeData qrcode = await TapTapHelper.RequestLoginQrCode(useChinaEndpoint: useChinaEndpoint);
+		CompleteQRCodeData qrcode = await TapTapHelper.RequestLoginQrCode();
 		Console.WriteLine("Raw qrcode:");
 		Console.WriteLine(qrcode.ToJson());
 
@@ -37,7 +31,7 @@ public class LoginIntegrationTest // TODO: Add international test
 				UseShellExecute = true
 			});
 
-		while ((this._data = await TapTapHelper.CheckQRCodeResult(qrcode, useChinaEndpoint)) is null)
+		while ((this._data = await TapTapHelper.CheckQRCodeResult(qrcode)) is null)
 		{
 			await Task.Delay(3000);
 		}
@@ -46,11 +40,11 @@ public class LoginIntegrationTest // TODO: Add international test
 		Console.WriteLine(this._data.ToJson());
 
 		Console.WriteLine("Profile:");
-		Console.WriteLine((this._profile = await TapTapHelper.GetProfile(this._data.Data, useChinaEndpoint: useChinaEndpoint)).ToJson());
+		Console.WriteLine((this._profile = await TapTapHelper.GetProfile(this._data.Data)).ToJson());
 	}
-	private async Task TestLCHelper(bool useChinaEndpoint)
+	private async Task TestLCHelper()
 	{
-		this._token = await LCHelper.LoginAndGetToken(new(this._profile!.Data, this._data!.Data), useChinaEndpoint: useChinaEndpoint);
+		this._token = await LCHelper.LoginAndGetToken(new(this._profile!.Data, this._data!.Data));
 		Console.WriteLine($"Token: {this._token}");
 	}
 }

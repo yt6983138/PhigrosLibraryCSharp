@@ -9,7 +9,7 @@ namespace PhigrosLibraryCSharp.Tests;
 [TestClass]
 public class SaveTest
 {
-	private record class SaveCredentials(string Token, bool IsInternational);
+	private record class SaveCredentials(string Token);
 
 	private Func<Save, HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> GetMockHandler(
 		SaveCredentials cred,
@@ -21,8 +21,8 @@ public class SaveTest
 		{
 			Assert.AreEqual(expectedMessage.Method, request.Method);
 			Assert.AreEqual(expectedMessage.RequestUri, request.RequestUri);
-			Assert.AreSequenceEqual(expectedMessage.Headers.GetValues("X-LC-Id"), [cred.IsInternational ? LCHelper.InternationalClientId : LCHelper.ClientId]);
-			Assert.AreSequenceEqual(expectedMessage.Headers.GetValues("X-LC-Key"), [cred.IsInternational ? LCHelper.InternationalAppKey : LCHelper.AppKey]);
+			Assert.AreSequenceEqual(expectedMessage.Headers.GetValues("X-LC-Id"), [LCHelper.ClientId]);
+			Assert.AreSequenceEqual(expectedMessage.Headers.GetValues("X-LC-Key"), [LCHelper.AppKey]);
 			Assert.AreSequenceEqual(expectedMessage.Headers.GetValues("X-LC-Session"), [cred.Token]);
 			// ua is important to not trigger anti bot measures
 			Assert.AreSequenceEqual(expectedMessage.Headers.GetValues("User-Agent"), ["LeanCloud-CSharp-SDK/1.0.3"]);
@@ -43,13 +43,12 @@ public class SaveTest
 	private ExposedSave PrepareSave(out SaveCredentials creds)
 	{
 		string tokenString = new("testToken1234567890abcdef");
-		bool isInternational = true;
 
-		creds = new(tokenString, isInternational);
+		creds = new(tokenString);
 
 		// to stop the compiler from complaining about the closure capturing out var
 		SaveCredentials credClone = creds;
-		return new(tokenString, isInternational);
+		return new(tokenString);
 	}
 
 	[DataRow("cGhpZ3JvcyBvLw==", "2xn+1g7UNjkrRmEO7Cw/oA==")]
@@ -107,8 +106,8 @@ public class SaveTest
 		Uri realUrl = new(url);
 
 		HttpRequestMessage request = save.CreateDefaultRequest(realMethod, url);
-		Assert.AreSequenceEqual(request.Headers.GetValues("X-LC-Id"), [creds.IsInternational ? LCHelper.InternationalClientId : LCHelper.ClientId]);
-		Assert.AreSequenceEqual(request.Headers.GetValues("X-LC-Key"), [creds.IsInternational ? LCHelper.InternationalAppKey : LCHelper.AppKey]);
+		Assert.AreSequenceEqual(request.Headers.GetValues("X-LC-Id"), [LCHelper.ClientId]);
+		Assert.AreSequenceEqual(request.Headers.GetValues("X-LC-Key"), [LCHelper.AppKey]);
 		Assert.AreSequenceEqual(request.Headers.GetValues("X-LC-Session"), [creds.Token]);
 		Assert.AreSequenceEqual(request.Headers.GetValues("Accept"), ["application/json"]);
 		Assert.AreSequenceEqual(request.Headers.GetValues("User-Agent"), ["LeanCloud-CSharp-SDK/1.0.3"]);
@@ -121,7 +120,7 @@ public class SaveTest
 	{
 		ExposedSave save = this.PrepareSave(out SaveCredentials? creds);
 		// default message already tested, so we can just trust it
-		HttpRequestMessage expected = save.CreateDefaultRequest(HttpMethod.Get, Save.GetAddress(Save.CloudMeAddress, creds.IsInternational));
+		HttpRequestMessage expected = save.CreateDefaultRequest(HttpMethod.Get, save.GetAddress(Save.CloudMeAddress));
 
 		// bruh json colorization doesn't work with interpolated raw string literal
 		save.RequestHandler = this.GetMockHandler(creds, expected, HttpResponseMessage.CreateJson($$"""
@@ -241,7 +240,7 @@ public class SaveTest
 			""".Replace("{{userid}}", userObjectId); // sorry but i dont wanna lose colorization
 
 		ExposedSave save = this.PrepareSave(out SaveCredentials? creds);
-		UriBuilder uriBuilder = new(Save.GetAddress(Save.CloudGameSaveAddress, creds.IsInternational));
+		UriBuilder uriBuilder = new(save.GetAddress(Save.CloudGameSaveAddress));
 		StringBuilder builder = new();
 		foreach (KeyValuePair<string, string> item in queries)
 		{
