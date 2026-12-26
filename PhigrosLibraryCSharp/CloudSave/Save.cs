@@ -2,7 +2,6 @@
 using PhigrosLibraryCSharp.CloudSave.Login;
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -139,29 +138,6 @@ public class Save : ISave
 			sessionToken.All(char.IsAsciiLetterOrDigit);
 	}
 
-	private static string BuildQueryString(string url, ICollection<KeyValuePair<string, string>> queries)
-	{
-		if (queries.Count == 0)
-			return url;
-
-		StringBuilder sb = new(url);
-		if (url[^1] != '?')
-			sb.Append('?');
-
-		foreach (KeyValuePair<string, string> item in queries)
-		{
-			sb.Append(Uri.EscapeDataString(item.Key));
-			sb.Append('=');
-			sb.Append(Uri.EscapeDataString(item.Value));
-			sb.Append('&');
-		}
-
-		if (sb[^1] == '&')
-			sb.Length--;
-
-		return sb.ToString();
-	}
-
 	/// <summary>
 	/// Decrypt using Phigros' key and iv with the default AES implementation. Does not need a <see cref="Save"/> instance.
 	/// </summary>
@@ -223,15 +199,29 @@ public class Save : ISave
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns><see cref="SaveInfoContainer"/> containing all raw information.</returns>
 	/// <exception cref="RequestException">The request failed.</exception>
-	public async Task<SaveInfoContainer> GetSaveInfoFromCloudAsync(ICollection<KeyValuePair<string, string>>? queries = null, CancellationToken ct = default)
+	public async Task<SaveInfoContainer> GetSaveInfoFromCloudAsync(IReadOnlyCollection<KeyValuePair<string, string>>? queries = null, CancellationToken ct = default)
 	{
 		if (queries is null)
 		{
 			string userId = await this.GetUserObjectIdAsync(ct);
-			queries = [new("where", $"{{\"user\":{{\"__type\":\"Pointer\",\"className\":\"_User\",\"objectId\":\"{userId}\"}}}}")];
+			JsonObject where = new()
+			{
+				["user"] = new JsonObject()
+				{
+					["__type"] = "Pointer",
+					["className"] = "_User",
+					["objectId"] = userId
+				}
+			};
+			queries = [new("where", where.ToJsonString())];
 		}
 
-		string address = BuildQueryString(this.GetAddress(CloudGameSaveAddress), queries);
+		string address = this.GetAddress(CloudGameSaveAddress);
+		if (queries.Count != 0)
+		{
+			using FormUrlEncodedContent queryContent = new(queries);
+			address = $"{address}?{await queryContent.ReadAsStringAsync(ct)}";
+		}
 
 		using HttpResponseMessage response = await this.GetAsync(address, ct);
 		string content = await response.Content.ReadAsStringAsync(ct);
@@ -340,13 +330,13 @@ public class Save : ISave
 	/// Retrieves the save for the specified index.
 	/// </summary>
 	/// <param name="index">The index of the save to retrieve.</param>
-	/// <param name="queries"><inheritdoc cref="GetSaveInfoFromCloudAsync(ICollection{KeyValuePair{string, string}}?, CancellationToken)"/></param>
+	/// <param name="queries"><inheritdoc cref="GetSaveInfoFromCloudAsync(IReadOnlyCollection{KeyValuePair{string, string}}?, CancellationToken)"/></param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>A <see cref="SaveContext"/> object containing the save data.</returns>
 	/// <exception cref="MaxValueArgumentOutOfRangeException">
 	/// Thrown if the specified index is out of range.
 	/// </exception>
-	public async Task<SaveContext> GetSaveContextAsync(int index, ICollection<KeyValuePair<string, string>>? queries = null, CancellationToken ct = default)
+	public async Task<SaveContext> GetSaveContextAsync(int index, IReadOnlyCollection<KeyValuePair<string, string>>? queries = null, CancellationToken ct = default)
 	{
 		List<SaveInfo> rawSaves = (await this.GetSaveInfoFromCloudAsync(queries, ct)).Results;
 		if (index < 0 || index >= rawSaves.Count)

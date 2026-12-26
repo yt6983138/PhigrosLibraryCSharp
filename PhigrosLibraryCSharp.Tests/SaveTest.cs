@@ -3,7 +3,6 @@ using PhigrosLibraryCSharp.CloudSave.HttpModels;
 using PhigrosLibraryCSharp.CloudSave.Login;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
-using System.Text;
 
 namespace PhigrosLibraryCSharp.Tests;
 
@@ -200,7 +199,7 @@ public class SaveTest
 		Assert.AreEqual(expected, objectId);
 	}
 
-	private ExposedSave PrepareGetSaveInfoSave(string userObjectId, Dictionary<string, string> queries, [StringSyntax(StringSyntaxAttribute.Json)] string? response = null)
+	private ExposedSave PrepareGetSaveInfoSave(string userObjectId, IReadOnlyCollection<KeyValuePair<string, string>> queries, [StringSyntax(StringSyntaxAttribute.Json)] string? response = null)
 	{
 		response ??= """
 			{
@@ -260,18 +259,26 @@ public class SaveTest
 			""".Replace("{{userid}}", userObjectId); // sorry but i dont wanna lose colorization
 
 		ExposedSave save = this.PrepareSave(out SaveCredentials? creds);
-		UriBuilder uriBuilder = new(save.GetAddress(Save.CloudGameSaveAddress));
-		StringBuilder builder = new();
-		foreach (KeyValuePair<string, string> item in queries)
+		// the query is compared as decoded pairs here, so the mock handler only gets the address without it
+		HttpRequestMessage expected = save.CreateDefaultRequest(HttpMethod.Get, save.GetAddress(Save.CloudGameSaveAddress));
+		Func<Save, HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> mockHandler =
+			this.GetMockHandler(creds, expected, HttpResponseMessage.CreateJson(response));
+		save.RequestHandler = (sender, request, ct) =>
 		{
-			builder.Append($"{item.Key}={Uri.EscapeDataString(item.Value)}&");
-		}
-		builder.Length--; // remove the last '&'
+			Uri requestUri = request.RequestUri!;
+			Assert.AreEqual(queries.Count != 0, requestUri.OriginalString.Contains('?'));
 
-		uriBuilder.Query = builder.ToString();
+			IEnumerable<KeyValuePair<string, string>> actual = requestUri.Query
+				.TrimStart('?')
+				.Split('&', StringSplitOptions.RemoveEmptyEntries)
+				.Select(x => x.Split('=', 2))
+				.Select(x => new KeyValuePair<string, string>(WebUtility.UrlDecode(x[0]), WebUtility.UrlDecode(x[1])));
+			Assert.AreSequenceEqual(queries, actual);
 
-		HttpRequestMessage expected = save.CreateDefaultRequest(HttpMethod.Get, uriBuilder.ToString());
-		save.RequestHandler = this.GetMockHandler(creds, expected, HttpResponseMessage.CreateJson(response));
+			request.RequestUri = new(requestUri.GetLeftPart(UriPartial.Path));
+			return mockHandler(sender, request, ct);
+		};
+
 		save.CachedUserId = userObjectId;
 		return save;
 	}
@@ -280,7 +287,7 @@ public class SaveTest
 	{
 		string objectId = "testing object id";
 		ExposedSave save = this.PrepareGetSaveInfoSave(objectId,
-			new() { ["where"] = $"{{\"user\":{{\"__type\":\"Pointer\",\"className\":\"_User\",\"objectId\":\"{objectId}\"}}}}" });
+			new Dictionary<string, string>() { ["where"] = $"{{\"user\":{{\"__type\":\"Pointer\",\"className\":\"_User\",\"objectId\":\"{objectId}\"}}}}" });
 
 		SaveInfoContainer container = await save.GetSaveInfoFromCloudAsync();
 
@@ -303,6 +310,34 @@ public class SaveTest
 
 		SaveInfoContainer container = await save.GetSaveInfoFromCloudAsync(queries);
 		// skip asserting the content of the container, only tests the query construction and request sending
+	}
+
+	[TestMethod]
+	public async Task TestGetSaveInfoRepeatedQueryKey()
+	{
+		List<KeyValuePair<string, string>> queries = [new("order", "-createdAt"), new("limit", "10"), new("order", "updatedAt"), new("Limit", "20"), new("limit", "30")];
+		ExposedSave save = this.PrepareGetSaveInfoSave("obj_id", queries);
+
+		await save.GetSaveInfoFromCloudAsync(queries);
+	}
+	[TestMethod]
+	public async Task TestGetSaveInfoReservedCharacterQuery()
+	{
+		Dictionary<string, string> queries = new()
+		{
+			["a&b=c+d e"] = "f&g=h+i j",
+			["\u00e9"] = "\u4e2d\u6587 %20#?",
+		};
+		ExposedSave save = this.PrepareGetSaveInfoSave("obj_id", queries);
+
+		await save.GetSaveInfoFromCloudAsync(queries);
+	}
+	[TestMethod]
+	public async Task TestGetSaveInfoEmptyQuery()
+	{
+		ExposedSave save = this.PrepareGetSaveInfoSave("obj_id", []);
+
+		await save.GetSaveInfoFromCloudAsync([]);
 	}
 
 	private ExposedSave PrepareGetRawSave(string url, out byte[] data)
@@ -347,7 +382,7 @@ public class SaveTest
 	{
 		string objectId = "testing object id";
 		ExposedSave save = this.PrepareGetSaveInfoSave(objectId,
-			new() { ["where"] = $"{{\"user\":{{\"__type\":\"Pointer\",\"className\":\"_User\",\"objectId\":\"{objectId}\"}}}}" });
+			new Dictionary<string, string>() { ["where"] = $"{{\"user\":{{\"__type\":\"Pointer\",\"className\":\"_User\",\"objectId\":\"{objectId}\"}}}}" });
 
 		MaxValueArgumentOutOfRangeException ex = await Assert.ThrowsAsync<MaxValueArgumentOutOfRangeException>(async () =>
 		{
