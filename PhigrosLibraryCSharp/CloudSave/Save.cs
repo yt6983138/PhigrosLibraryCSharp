@@ -158,6 +158,23 @@ public class Save : ISave
 		return sb.ToString();
 	}
 
+	/// <summary>
+	/// Decrypt using Phigros' key and iv with the default AES implementation. Does not need a <see cref="Save"/> instance.
+	/// </summary>
+	/// <param name="data">The data to decrypt.</param>
+	/// <param name="ct">The cancellation token to cancel the operation.</param>
+	/// <returns>Decrypted data.</returns>
+	public static Task<byte[]> DecryptDefaultAsync(byte[] data, CancellationToken ct = default)
+		=> DecryptDefaultImplementation([.. Key], [.. Iv], data, ct);
+	/// <summary>
+	/// Encrypt using Phigros' key and iv with the default AES implementation. Does not need a <see cref="Save"/> instance.
+	/// </summary>
+	/// <param name="data">The data to encrypt.</param>
+	/// <param name="ct">The cancellation token to cancel the operation.</param>
+	/// <returns>Encrypted data.</returns>
+	public static Task<byte[]> EncryptDefaultAsync(byte[] data, CancellationToken ct = default)
+		=> EncryptDefaultImplementation([.. Key], [.. Iv], data, ct);
+
 	/// <inheritdoc/>
 	public virtual void Dispose()
 	{
@@ -256,7 +273,7 @@ public class Save : ISave
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>Decrypted data.</returns>
 	public Task<byte[]> DecryptAsync(byte[] data, CancellationToken ct = default)
-		=> this.Decryptor.Invoke(UtilityExtension.QuickCopy(Key), UtilityExtension.QuickCopy(Iv), data, ct);
+		=> this.Decryptor.Invoke([.. Key], [.. Iv], data, ct);
 	/// <summary>
 	/// Encrypt using Phigros' key and iv.
 	/// </summary>
@@ -264,7 +281,7 @@ public class Save : ISave
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>Encrypted data.</returns>
 	public Task<byte[]> EncryptAsync(byte[] data, CancellationToken ct = default)
-		=> this.Encryptor.Invoke(UtilityExtension.QuickCopy(Key), UtilityExtension.QuickCopy(Iv), data, ct);
+		=> this.Encryptor.Invoke([.. Key], [.. Iv], data, ct);
 	#endregion
 
 	/// <summary>

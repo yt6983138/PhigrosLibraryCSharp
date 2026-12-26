@@ -6,15 +6,8 @@ namespace PhigrosLibraryCSharp.Tests;
 public class SaveContextTest
 {
 	private byte[] _testZip1 = [];
-	private readonly SaveContext.CipherFunction _encryptor;
-	private readonly SaveContext.CipherFunction _decryptor;
-
-	public SaveContextTest()
-	{
-		Save save = new("0000000000000000000000000");
-		this._encryptor = save.EncryptAsync;
-		this._decryptor = save.DecryptAsync;
-	}
+	private readonly SaveContext.CipherFunction _encryptor = Save.EncryptDefaultAsync;
+	private readonly SaveContext.CipherFunction _decryptor = Save.DecryptDefaultAsync;
 
 	[TestInitialize]
 	public void TestInitialize()
