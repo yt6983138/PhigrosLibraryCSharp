@@ -389,6 +389,10 @@ public class SaveTest
 			await save.GetSaveContextAsync(20);
 		});
 		Assert.AreEqual(2, ex.MaxValue);
+		Assert.AreEqual(20, ex.ActualValue);
+		Assert.AreEqual("index", ex.ParamName);
+		Assert.Contains("(max value: 2).", ex.Message);
+		Assert.Contains("20", ex.Message);
 	}
 
 	[TestMethod]
