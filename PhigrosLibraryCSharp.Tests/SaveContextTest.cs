@@ -46,6 +46,27 @@ public class SaveContextTest
 	}
 
 	[TestMethod]
+	public async Task TestMissingEntryThrows()
+	{
+		SaveContext context = await this.PrepareSaveContext();
+		context.DecryptedDataEntries.Clear();
+
+		(string Name, Action Read)[] reads =
+		[
+			("gameRecord", () => context.ReadGameRecord()),
+			("settings", () => context.ReadGameSettings()),
+			("gameProgress", () => context.ReadGameProgress()),
+			("gameKey", () => context.ReadGameKey()),
+			("user", () => context.ReadGameUserInfo()),
+		];
+		foreach ((string name, Action read) in reads)
+		{
+			KeyNotFoundException ex = Assert.ThrowsExactly<KeyNotFoundException>(read);
+			Assert.Contains($"'{name}'", ex.Message);
+		}
+	}
+
+	[TestMethod]
 	public async Task TestGameSettingsSerialize()
 	{
 		byte[] expected = [0x0A, 0x0B, 0x6D, 0x79, 0x20, 0x64, 0x65, 0x76, 0x69, 0x63, 0x65, 0x20, 0x31, 0x00, 0x00, 0x00, 0x3F, 0x00, 0x00, 0x80, 0x3E, 0x00, 0x00, 0x80, 0x3F, 0x00, 0x00, 0x00, 0x00, 0x9A, 0x99, 0x99, 0xBE, 0x00, 0x00, 0x80, 0x3E];

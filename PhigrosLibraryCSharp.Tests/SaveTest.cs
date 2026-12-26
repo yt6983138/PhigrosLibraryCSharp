@@ -392,6 +392,25 @@ public class SaveTest
 	}
 
 	[TestMethod]
+	public async Task TestGetSaveContext()
+	{
+		string objectId = "testing object id";
+		ExposedSave save = this.PrepareGetSaveInfoSave(objectId,
+			new Dictionary<string, string>() { ["where"] = $"{{\"user\":{{\"__type\":\"Pointer\",\"className\":\"_User\",\"objectId\":\"{objectId}\"}}}}" });
+		byte[] zip = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "CloudSaveExample1.zip"));
+		Func<Save, HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> saveInfoHandler = save.RequestHandler;
+		save.RequestHandler = (sender, request, ct) => request.RequestUri == new Uri("https://phigros.test/1")
+			? Task.FromResult(new HttpResponseMessage() { Content = new ByteArrayContent(zip) })
+			: saveInfoHandler(sender, request, ct);
+
+		SaveContext context = await save.GetSaveContextAsync(0);
+
+		Assert.AreEqual(DateTime.Parse("2026-06-08T06:34:28.393Z").ToUniversalTime(), context.ModificationTimeUtc.ToUniversalTime());
+		Assert.IsNotNull(context.ReadSummary());
+		Assert.IsNotNull(context.ReadGameRecord());
+	}
+
+	[TestMethod]
 	public async Task TestFailedRequestsThrow()
 	{
 		ExposedSave save = this.PrepareSave(out _);
