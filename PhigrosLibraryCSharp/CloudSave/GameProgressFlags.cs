@@ -43,7 +43,7 @@ public enum RandomVersionFlag : byte
 	/// </summary>
 	A = 1 << 1,
 	/// <summary>
-	/// The <c>M</c> version.
+	/// The <c>N</c> version.
 	/// </summary>
 	N = 1 << 2,
 	/// <summary>

@@ -12,6 +12,7 @@ namespace PhigrosLibraryCSharp.CloudSave.Login;
 public static class LCHelper
 {
 	#region Constants/Definiton
+	// These are the game's public constants, not secrets.
 	internal const string AppKey = @"Qr9AEqtuoSVS3zeD6iVbM4ZC0AtkJcQ89tywVyi0";
 	internal const string ClientId = @"rAK3FfdieFob2Nn8Am";
 
@@ -26,6 +27,10 @@ public static class LCHelper
 	/// <summary>
 	/// A function to get MD5 hash string that can be changed if you are on unsupported platform (ex. WASM).
 	/// </summary>
+	/// <remarks>
+	/// This is process-wide state and access to it is not synchronized. Set it once before making requests.
+	/// The delegate must be safe to call concurrently.
+	/// </remarks>
 	public static Func<string, CancellationToken, Task<string>> GetMD5HashHexString { get; set; } = MD5HashHexStringDefaultGetter;
 
 	/// <summary>

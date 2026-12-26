@@ -100,15 +100,15 @@ public class Summary : IPhigrosCustomSerialization<Summary>
 	/// <summary>
 	/// Construct a new instance of <see cref="Summary"/>.
 	/// </summary>
-	/// <param name="saveVersion"></param>
-	/// <param name="gameVersion"></param>
-	/// <param name="challenge"></param>
-	/// <param name="rks"></param>
-	/// <param name="avatar"></param>
-	/// <param name="ez"></param>
-	/// <param name="hd"></param>
-	/// <param name="in"></param>
-	/// <param name="at"></param>
+	/// <param name="saveVersion">The version of save.</param>
+	/// <param name="challenge">The player's challenge code.</param>
+	/// <param name="rks">The rks value of the player.</param>
+	/// <param name="gameVersion">The version of game.</param>
+	/// <param name="avatar">The player's avatar id.</param>
+	/// <param name="ez">The play count summary of easy difficulty.</param>
+	/// <param name="hd">The play count summary of hard difficulty.</param>
+	/// <param name="in">The play count summary of insane difficulty.</param>
+	/// <param name="at">The play count summary of another difficulty.</param>
 	public Summary(
 		byte saveVersion,
 		Challenge challenge,

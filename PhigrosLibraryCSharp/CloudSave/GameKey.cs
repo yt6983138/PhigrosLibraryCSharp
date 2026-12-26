@@ -25,8 +25,11 @@ public class GameKey : IPhigrosCustomSerialization<GameKey>
 	}
 
 	/// <summary>
-	/// The version of the game key. Latest: 1.
+	/// The version of the game key. Latest: 3.
 	/// </summary>
+	/// <remarks>
+	/// Nodes are read for as long as data remains, and this value is not checked against the nodes present.
+	/// </remarks>
 	public byte Version { get; set; }
 
 	/// <summary>

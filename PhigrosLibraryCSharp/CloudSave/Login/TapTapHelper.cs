@@ -1,5 +1,4 @@
-﻿using System.Data;
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -31,6 +30,10 @@ public static class TapTapHelper
 	/// Or, when you just want to use a proxy.
 	/// <see cref="LCHelper"/> uses it for its requests too.
 	/// </summary>
+	/// <remarks>
+	/// This is process-wide state and access to it is not synchronized. Set it once before making requests.
+	/// The delegate must be safe to call concurrently.
+	/// </remarks>
 	public static Func<HttpClient, HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? Proxy { get; set; }
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
 	public static string ChinaWebHost { get; } = @"https://accounts.tapapis.cn";
@@ -50,6 +53,7 @@ public static class TapTapHelper
 	{
 		const string CharList = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
 		Span<char> @string = stackalloc char[128];
+		// Random.Shared mirrors the official client.
 		for (int i = 0; i < @string.Length; i++)
 		{
 			@string[i] = CharList[Random.Shared.Next(CharList.Length)];
@@ -111,6 +115,7 @@ public static class TapTapHelper
 			{ "code_verifier", loginData.CodeVerifier }
 		};
 
+		// loginData.State is not compared with the callback's state, which mirrors the official client.
 		// the request method might go wrong since its not for this purpose but ill test first
 		return await Request(
 			ChinaTokenUrl,
@@ -233,6 +238,7 @@ public static class TapTapHelper
 		string port,
 		int timestamp)
 	{
+		// Random.Shared mirrors the official client.
 		string nonce = Random.Shared.Next().ToString();
 
 		string normalizedString = $"{timestamp}\n{nonce}\n{method}\n{uri}\n{host}\n{port}\n\n";

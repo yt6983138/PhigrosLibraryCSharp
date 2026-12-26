@@ -19,6 +19,7 @@ public class Save : ISave
 	public const string CloudServerAddress = @"https://rak3ffdi.cloud.tds1.tapapis.cn";
 	internal const string CloudMeAddress = @"/1.1/users/me";
 	internal const string CloudGameSaveAddress = @"/1.1/classes/_GameSave";
+	// The key and iv are the game's public constants, not secrets.
 	internal const string CloudAESKey = @"6Jaa0qVAJZuXkZCLiOa/Ax5tIZVu+taKUN1V1nqwkks=";
 	internal const string CloudAESIV = @"Kk/wisgNYwcAV8WVGMgyUw==";
 
@@ -80,6 +81,9 @@ public class Save : ISave
 	/// Do not dispose or replace this client unless you know what you are doing. If you need to intercept or proxy the requests, 
 	/// consider using the <see cref="RequestHandler"/> property instead.
 	/// </summary>
+	/// <remarks>
+	/// This is process-wide state and access to it is not synchronized. If you replace it, do so once before making requests.
+	/// </remarks>
 	public static HttpClient SharedClient { get; set; } = new(SocketsHttpHandler.CreateFromLifeTime(TimeSpan.FromMinutes(2)));
 
 	/// <summary>
@@ -235,9 +239,14 @@ public class Save : ISave
 	/// <param name="address">Address to make request to.</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns><see cref="byte"/> array of content.</returns>
+	/// <remarks>
+	/// The request carries the LeanCloud headers, including the session token, whatever the host of
+	/// <paramref name="address"/> is. Only pass trusted addresses, such as those returned by the save server.
+	/// </remarks>
 	/// <exception cref="RequestException">The request failed.</exception>
 	public async Task<byte[]> GetRawAddressAsync(string address, CancellationToken ct = default)
 	{
+		// Accepted risk: the URL comes from the save server and is trusted, so the session headers are sent to it on purpose.
 		using HttpResponseMessage response = await this.GetAsync(address, ct);
 		if (!response.IsSuccessStatusCode) throw new RequestException($"Failed to fetch.", response.StatusCode, RequestException.FailingType.Unknown);
 		byte[] content = await response.Content.ReadAsByteArrayAsync(ct);
