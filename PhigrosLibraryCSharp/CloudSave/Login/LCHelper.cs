@@ -30,19 +30,19 @@ public static class LCHelper
 	public static Func<string, CancellationToken, Task<string>> GetMD5HashHexString { get; set; } = MD5HashHexStringDefaultGetter;
 
 	/// <summary>
-	/// Login with combined data of <see cref="TapTapHelper.GetProfile(TapTapTokenData.TokenData, int, CancellationToken)"/>
-	/// and <see cref="TapTapHelper.CheckQRCodeResult(CompleteQRCodeData, CancellationToken)"/>. <br/>
+	/// Login with combined data of <see cref="TapTapHelper.GetProfileAsync(TapTapTokenData.TokenData, int, CancellationToken)"/>
+	/// and <see cref="TapTapHelper.CheckQRCodeResultAsync(CompleteQRCodeData, CancellationToken)"/>. <br/>
 	/// See also: <see cref="LCCombinedAuthData(TapTapProfileData.ProfileData, TapTapTokenData.TokenData)"/>
 	/// </summary>
 	/// <param name="data">
-	/// Combined data of <see cref="TapTapHelper.GetProfile(TapTapTokenData.TokenData, int, CancellationToken)"/>
-	/// and <see cref="TapTapHelper.CheckQRCodeResult(CompleteQRCodeData, CancellationToken)"/>. <br/>
+	/// Combined data of <see cref="TapTapHelper.GetProfileAsync(TapTapTokenData.TokenData, int, CancellationToken)"/>
+	/// and <see cref="TapTapHelper.CheckQRCodeResultAsync(CompleteQRCodeData, CancellationToken)"/>. <br/>
 	/// See also: <see cref="LCCombinedAuthData(TapTapProfileData.ProfileData, TapTapTokenData.TokenData)"/>
 	/// </param>
 	/// <param name="failOnNotExist">[Unknown]</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>A <see cref="Dictionary{TKey, TValue}"/> containing the logged user information.</returns>
-	public static async Task<JsonNode> LoginWithAuthData(LCCombinedAuthData data, bool failOnNotExist = false, CancellationToken ct = default)
+	public static async Task<JsonNode> LoginWithAuthDataAsync(LCCombinedAuthData data, bool failOnNotExist = false, CancellationToken ct = default)
 	{
 		JsonObject authData = new()
 		{
@@ -64,21 +64,21 @@ public static class LCHelper
 		return response;
 	}
 	/// <summary>
-	/// Login with combined data of <see cref="TapTapHelper.GetProfile(TapTapTokenData.TokenData, int, CancellationToken)"/>
-	/// and <see cref="TapTapHelper.CheckQRCodeResult(CompleteQRCodeData, CancellationToken)"/>, then get the token. <br/>
+	/// Login with combined data of <see cref="TapTapHelper.GetProfileAsync(TapTapTokenData.TokenData, int, CancellationToken)"/>
+	/// and <see cref="TapTapHelper.CheckQRCodeResultAsync(CompleteQRCodeData, CancellationToken)"/>, then get the token. <br/>
 	/// See also: <see cref="LCCombinedAuthData(TapTapProfileData.ProfileData, TapTapTokenData.TokenData)"/>
 	/// </summary>
 	/// <param name="data">
-	/// Combined data of <see cref="TapTapHelper.GetProfile(TapTapTokenData.TokenData, int, CancellationToken)"/>
-	/// and <see cref="TapTapHelper.CheckQRCodeResult(CompleteQRCodeData, CancellationToken)"/>. <br/>
+	/// Combined data of <see cref="TapTapHelper.GetProfileAsync(TapTapTokenData.TokenData, int, CancellationToken)"/>
+	/// and <see cref="TapTapHelper.CheckQRCodeResultAsync(CompleteQRCodeData, CancellationToken)"/>. <br/>
 	/// See also: <see cref="LCCombinedAuthData(TapTapProfileData.ProfileData, TapTapTokenData.TokenData)"/>
 	/// </param>
 	/// <param name="failOnNotExist">[Unknown]</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>The session token of the user.</returns>
-	public static async Task<string> LoginAndGetToken(LCCombinedAuthData data, bool failOnNotExist = false, CancellationToken ct = default)
+	public static async Task<string> LoginAndGetTokenAsync(LCCombinedAuthData data, bool failOnNotExist = false, CancellationToken ct = default)
 	{
-		JsonNode authData = await LoginWithAuthData(data, failOnNotExist, ct);
+		JsonNode authData = await LoginWithAuthDataAsync(data, failOnNotExist, ct);
 		string authDataDebugInfo = authData.ToJsonString();
 
 		return authData["sessionToken"].EnsureNotNull(authDataDebugInfo).GetValue<string>();

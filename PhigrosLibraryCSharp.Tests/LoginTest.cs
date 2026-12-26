@@ -105,7 +105,7 @@ public class LoginTest
 				Assert.AreEqual(loginData.CodeVerifier, decoded["code_verifier"]);
 			});
 
-		TapTapTokenData result = await TapTapHelper.HandleCallbackLogin(loginData, "login_code123");
+		TapTapTokenData result = await TapTapHelper.HandleCallbackLoginAsync(loginData, "login_code123");
 
 		Assert.AreEqual("example_kid", result.Data.Kid);
 		Assert.AreEqual("example_access_token", result.Data.Token);
@@ -116,7 +116,7 @@ public class LoginTest
 	}
 
 	[TestMethod]
-	public async Task TestRequestLoginQrCode()
+	public async Task TestRequestLoginQRCode()
 	{
 		TapTapHelper.Proxy = this.GetTapTapMockProxy(HttpResponseMessage.CreateJson("""
 			{
@@ -148,7 +148,7 @@ public class LoginTest
 				Assert.IsFalse(string.IsNullOrEmpty(deviceId));
 			});
 
-		CompleteQRCodeData result = await TapTapHelper.RequestLoginQrCode();
+		CompleteQRCodeData result = await TapTapHelper.RequestLoginQRCodeAsync();
 
 		Assert.AreEqual("example_device_code", result.DeviceCode);
 		Assert.AreEqual(300, result.ExpiresInSeconds);
@@ -199,7 +199,7 @@ public class LoginTest
 				Assert.AreEqual("test_device_id", infoNode["device_id"]!.GetValue<string>());
 			});
 
-		TapTapTokenData? result = await TapTapHelper.CheckQRCodeResult(qrCodeData);
+		TapTapTokenData? result = await TapTapHelper.CheckQRCodeResultAsync(qrCodeData);
 
 		Assert.IsNotNull(result);
 		Assert.AreEqual("qr_kid", result!.Data.Kid);
@@ -236,7 +236,7 @@ public class LoginTest
 			new Uri(TapTapHelper.ChinaTokenUrl),
 			HttpMethod.Post);
 
-		TapTapTokenData? result = await TapTapHelper.CheckQRCodeResult(qrCodeData);
+		TapTapTokenData? result = await TapTapHelper.CheckQRCodeResultAsync(qrCodeData);
 		Assert.IsNull(result);
 	}
 
@@ -264,7 +264,7 @@ public class LoginTest
 			HttpMethod.Post);
 
 		await Assert.ThrowsAsync<RequestException>(async () =>
-			await TapTapHelper.CheckQRCodeResult(qrCodeData));
+			await TapTapHelper.CheckQRCodeResultAsync(qrCodeData));
 	}
 
 	[TestMethod]
@@ -308,7 +308,7 @@ public class LoginTest
 				return Task.CompletedTask;
 			});
 
-		TapTapProfileData result = await TapTapHelper.GetProfile(token);
+		TapTapProfileData result = await TapTapHelper.GetProfileAsync(token);
 
 		Assert.AreEqual("example_open_id", result.Data.OpenId);
 		Assert.AreEqual("example_union_id", result.Data.UnionId);
@@ -348,7 +348,7 @@ public class LoginTest
 			expectedUrl,
 			HttpMethod.Get);
 
-		TapTapProfileData result = await TapTapHelper.GetProfile(token);
+		TapTapProfileData result = await TapTapHelper.GetProfileAsync(token);
 
 		Assert.AreEqual("basic_open_id", result.Data.OpenId);
 		Assert.AreEqual("basic_name", result.Data.Name);
@@ -417,7 +417,7 @@ public class LoginTest
 				Assert.AreEqual("lc_union_id", taptapNode["unionid"]!.GetValue<string>());
 			});
 
-		JsonNode result = await LCHelper.LoginWithAuthData(authData);
+		JsonNode result = await LCHelper.LoginWithAuthDataAsync(authData);
 
 		Assert.AreEqual("lc_object_id", result["objectId"]!.GetValue<string>());
 		Assert.AreEqual("lc_session_token_12345", result["sessionToken"]!.GetValue<string>());
@@ -445,7 +445,7 @@ public class LoginTest
 				return Task.CompletedTask;
 			});
 
-		JsonNode result = await LCHelper.LoginWithAuthData(authData, failOnNotExist: true);
+		JsonNode result = await LCHelper.LoginWithAuthDataAsync(authData, failOnNotExist: true);
 		Assert.AreEqual("lc_object_id_2", result["objectId"]!.GetValue<string>());
 	}
 
@@ -471,7 +471,7 @@ public class LoginTest
 				return Task.CompletedTask;
 			});
 
-		string token = await LCHelper.LoginAndGetToken(authData);
+		string token = await LCHelper.LoginAndGetTokenAsync(authData);
 		Assert.AreEqual("lc_session_token_12345", token);
 	}
 

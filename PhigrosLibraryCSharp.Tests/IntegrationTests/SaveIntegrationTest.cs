@@ -55,16 +55,16 @@ public class SaveIntegrationTest
 
 		SaveInfo saveInfo = (await save.GetSaveInfoFromCloudAsync()).Results[0];
 		byte[] rawZip = await save.GetSaveZipAsync(saveInfo.Simplify());
-		SaveContext ctx = await SaveContext.FromZipAsync(rawZip, saveInfo, save.Decrypt);
+		SaveContext ctx = await SaveContext.FromZipAsync(rawZip, saveInfo, save.DecryptAsync);
 
 		using FileStream rawZipStream = File.Open(GetTestDataPath("raw.zip"), FileMode.Create, FileAccess.ReadWrite);
 		await rawZipStream.WriteAsync(rawZip);
 
 		using FileStream zip = File.Open(GetTestDataPath("save.zip"), FileMode.Create, FileAccess.ReadWrite);
-		await ctx.SaveToStreamAsync(zip, save.Encrypt);
+		await ctx.SaveToStreamAsync(zip, save.EncryptAsync);
 		zip.Seek(0, SeekOrigin.Begin);
 
-		SaveContext ctx2 = await SaveContext.FromZipAsync(zip, saveInfo, save.Decrypt);
+		SaveContext ctx2 = await SaveContext.FromZipAsync(zip, saveInfo, save.DecryptAsync);
 
 		AssertSame(ctx.DecryptedGameProgress, ctx2.DecryptedGameProgress);
 		AssertSame(ctx.DecryptedGameSettings, ctx2.DecryptedGameSettings);

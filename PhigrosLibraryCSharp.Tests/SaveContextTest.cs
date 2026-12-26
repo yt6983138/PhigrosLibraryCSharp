@@ -12,8 +12,8 @@ public class SaveContextTest
 	public SaveContextTest()
 	{
 		Save save = new("0000000000000000000000000");
-		this._encryptor = save.Encrypt;
-		this._decryptor = save.Decrypt;
+		this._encryptor = save.EncryptAsync;
+		this._decryptor = save.DecryptAsync;
 	}
 
 	[TestInitialize]

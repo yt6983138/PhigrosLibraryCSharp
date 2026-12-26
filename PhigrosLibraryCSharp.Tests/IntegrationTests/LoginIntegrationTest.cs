@@ -20,7 +20,7 @@ public class LoginIntegrationTest
 
 	private async Task TestTapTapHelper()
 	{
-		CompleteQRCodeData qrcode = await TapTapHelper.RequestLoginQrCode();
+		CompleteQRCodeData qrcode = await TapTapHelper.RequestLoginQRCodeAsync();
 		Console.WriteLine("Raw qrcode:");
 		Console.WriteLine(qrcode.ToJson());
 
@@ -31,7 +31,7 @@ public class LoginIntegrationTest
 				UseShellExecute = true
 			});
 
-		while ((this._data = await TapTapHelper.CheckQRCodeResult(qrcode)) is null)
+		while ((this._data = await TapTapHelper.CheckQRCodeResultAsync(qrcode)) is null)
 		{
 			await Task.Delay(3000);
 		}
@@ -40,11 +40,11 @@ public class LoginIntegrationTest
 		Console.WriteLine(this._data.ToJson());
 
 		Console.WriteLine("Profile:");
-		Console.WriteLine((this._profile = await TapTapHelper.GetProfile(this._data.Data)).ToJson());
+		Console.WriteLine((this._profile = await TapTapHelper.GetProfileAsync(this._data.Data)).ToJson());
 	}
 	private async Task TestLCHelper()
 	{
-		this._token = await LCHelper.LoginAndGetToken(new(this._profile!.Data, this._data!.Data));
+		this._token = await LCHelper.LoginAndGetTokenAsync(new(this._profile!.Data, this._data!.Data));
 		Console.WriteLine($"Token: {this._token}");
 	}
 }

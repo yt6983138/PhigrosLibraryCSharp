@@ -46,23 +46,23 @@ internal class Program
 	private static async Task GetToken()
 	{
 		// taptap part
-		CompleteQRCodeData qrcode = await TapTapHelper.RequestLoginQrCode();
+		CompleteQRCodeData qrcode = await TapTapHelper.RequestLoginQRCodeAsync();
 		Console.WriteLine($"Please login using url {qrcode.Url}");
 		Console.WriteLine($"Expires in {qrcode.ExpiresInSeconds} seconds");
 
 		TapTapTokenData? data;
 		while (true)
 		{
-			data = await TapTapHelper.CheckQRCodeResult(qrcode);
+			data = await TapTapHelper.CheckQRCodeResultAsync(qrcode);
 			if (data is not null) break;
 
 			await Task.Delay(3000);
 		}
 		Console.WriteLine($"Your taptap token: {data.Data.Token}");
 
-		TapTapProfileData profile = await TapTapHelper.GetProfile(data.Data);
+		TapTapProfileData profile = await TapTapHelper.GetProfileAsync(data.Data);
 		// lc part
-		string token = await LCHelper.LoginAndGetToken(new(profile.Data, data.Data));
+		string token = await LCHelper.LoginAndGetTokenAsync(new(profile.Data, data.Data));
 		Console.WriteLine($"Your phigros token: {token}");
 	}
 	private static async Task ShowMiscInfo()

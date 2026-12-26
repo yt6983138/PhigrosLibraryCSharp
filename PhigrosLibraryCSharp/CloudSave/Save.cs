@@ -83,7 +83,7 @@ public class Save : ISave
 	public static HttpClient SharedClient { get; set; } = new(SocketsHttpHandler.CreateFromLifeTime(TimeSpan.FromMinutes(2)));
 
 	/// <summary>
-	/// Cached user object ID, to make subsequent calls to <see cref="GetUserObjectId"/> faster.
+	/// Cached user object ID, to make subsequent calls to <see cref="GetUserObjectIdAsync"/> faster.
 	/// </summary>
 	protected string? _userObjectId = null;
 
@@ -113,7 +113,7 @@ public class Save : ISave
 	/// Initialize the helper. Warning: Only check token semantically, does NOT do a connect test.
 	/// </summary>
 	/// <param name="sessionToken">Session token gotten from .userdata or somewhere else like 
-	/// <see cref="LCHelper.LoginAndGetToken(LCCombinedAuthData, bool, CancellationToken)"/>.</param>
+	/// <see cref="LCHelper.LoginAndGetTokenAsync(LCCombinedAuthData, bool, CancellationToken)"/>.</param>
 	/// <exception cref="ArgumentException">Thrown if the token format is invalid.</exception>
 	public Save(string sessionToken)
 	{
@@ -205,7 +205,7 @@ public class Save : ISave
 	{
 		if (queries is null)
 		{
-			string userId = await this.GetUserObjectId();
+			string userId = await this.GetUserObjectIdAsync();
 			queries = [new("where", $"{{\"user\":{{\"__type\":\"Pointer\",\"className\":\"_User\",\"objectId\":\"{userId}\"}}}}")];
 		}
 
@@ -253,7 +253,7 @@ public class Save : ISave
 	/// <param name="data">The data to decrypt.</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>Decrypted data.</returns>
-	public Task<byte[]> Decrypt(byte[] data, CancellationToken ct = default)
+	public Task<byte[]> DecryptAsync(byte[] data, CancellationToken ct = default)
 		=> this.Decryptor.Invoke(UtilityExtension.QuickCopy(Key), UtilityExtension.QuickCopy(Iv), data, ct);
 	/// <summary>
 	/// Encrypt using Phigros' key and iv.
@@ -261,7 +261,7 @@ public class Save : ISave
 	/// <param name="data">The data to encrypt.</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>Encrypted data.</returns>
-	public Task<byte[]> Encrypt(byte[] data, CancellationToken ct = default)
+	public Task<byte[]> EncryptAsync(byte[] data, CancellationToken ct = default)
 		=> this.Encryptor.Invoke(UtilityExtension.QuickCopy(Key), UtilityExtension.QuickCopy(Iv), data, ct);
 	#endregion
 
@@ -272,7 +272,7 @@ public class Save : ISave
 	/// <see cref="GetPlayerInfoAsync(CancellationToken)"/> will also set the user object ID cache.
 	/// </remarks>
 	/// <returns>The user's object ID.</returns>
-	public async ValueTask<string> GetUserObjectId()
+	public async ValueTask<string> GetUserObjectIdAsync()
 	{
 		if (this._userObjectId is not null)
 			return this._userObjectId;
@@ -282,7 +282,7 @@ public class Save : ISave
 	}
 	/// <inheritdoc />
 	/// <remarks>
-	/// This method will set the user object ID cache, so subsequent calls to <see cref="GetUserObjectId"/> will be faster.
+	/// This method will set the user object ID cache, so subsequent calls to <see cref="GetUserObjectIdAsync"/> will be faster.
 	/// </remarks>
 	public async Task<PlayerInfo> GetPlayerInfoAsync(CancellationToken ct = default)
 	{
@@ -340,6 +340,6 @@ public class Save : ISave
 		SimplifiedSaveInfo simplifiedSave = rawSave.Simplify();
 		byte[] rawZip = await this.GetSaveZipAsync(simplifiedSave, ct);
 
-		return await SaveContext.FromZipAsync(rawZip, rawSave, this.Decrypt, ct);
+		return await SaveContext.FromZipAsync(rawZip, rawSave, this.DecryptAsync, ct);
 	}
 }

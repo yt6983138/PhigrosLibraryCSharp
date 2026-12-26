@@ -68,7 +68,7 @@ public static class TapTapHelper
 	/// </summary>
 	/// <param name="callbackUrl">Callback url for user to redirect to when the login ended.
 	/// Usually you would be hosting a controller/listener to listen this url, 
-	/// and handle the code query passed to <see cref="HandleCallbackLogin(CallbackLoginData, string, CancellationToken)"/>.</param>
+	/// and handle the code query passed to <see cref="HandleCallbackLoginAsync(CallbackLoginData, string, CancellationToken)"/>.</param>
 	/// <param name="permissions">Permissions to grant. Default: public_profile</param>
 	/// <returns>Callback login data to begin login with.</returns>
 	public static CallbackLoginData GenerateCallbackLoginUrl(string callbackUrl, string[]? permissions = null)
@@ -99,7 +99,7 @@ public static class TapTapHelper
 	/// <param name="code">Code parsed from your listener/controller. It is the code query parameter.</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>TapTap token data.</returns>
-	public static async Task<TapTapTokenData> HandleCallbackLogin(CallbackLoginData loginData, string code, CancellationToken ct = default)
+	public static async Task<TapTapTokenData> HandleCallbackLoginAsync(CallbackLoginData loginData, string code, CancellationToken ct = default)
 	{
 		Dictionary<string, string> @params = new()
 		{
@@ -127,7 +127,7 @@ public static class TapTapHelper
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>A completed collection of QRCode data. See <see cref="CompleteQRCodeData"/> for more information.</returns>
 	/// <seealso cref="CompleteQRCodeData"/>
-	public static async Task<CompleteQRCodeData> RequestLoginQrCode(string[]? permissions = null, CancellationToken ct = default)
+	public static async Task<CompleteQRCodeData> RequestLoginQRCodeAsync(string[]? permissions = null, CancellationToken ct = default)
 	{
 		string deviceId = GenerateDeviceId();
 		Dictionary<string, string> parameters = new()
@@ -152,11 +152,11 @@ public static class TapTapHelper
 	/// <summary>
 	/// Check if the user has logged in through QRCode.
 	/// </summary>
-	/// <param name="qrCodeData">The completed QRCode data from <see cref="RequestLoginQrCode(string[], CancellationToken)"/>.</param>
+	/// <param name="qrCodeData">The completed QRCode data from <see cref="RequestLoginQRCodeAsync(string[], CancellationToken)"/>.</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns><see langword="null"/> if not verified, the token data if verified.</returns>
 	/// <exception cref="Exception">Received unknown response</exception>
-	public static async Task<TapTapTokenData?> CheckQRCodeResult(CompleteQRCodeData qrCodeData, CancellationToken ct = default)
+	public static async Task<TapTapTokenData?> CheckQRCodeResultAsync(CompleteQRCodeData qrCodeData, CancellationToken ct = default)
 	{
 		Dictionary<string, string> data = new()
 		{
@@ -191,11 +191,11 @@ public static class TapTapHelper
 	/// <summary>
 	/// Get the profile data of the user.
 	/// </summary>
-	/// <param name="token">The token gotten from <see cref="CheckQRCodeResult(CompleteQRCodeData, CancellationToken)"/>.</param>
+	/// <param name="token">The token gotten from <see cref="CheckQRCodeResultAsync(CompleteQRCodeData, CancellationToken)"/>.</param>
 	/// <param name="timestamp">[Unknown]</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>The TapTap user profile.</returns>
-	public static async Task<TapTapProfileData> GetProfile(TapTapTokenData.TokenData token, int timestamp = 0, CancellationToken ct = default)
+	public static async Task<TapTapProfileData> GetProfileAsync(TapTapTokenData.TokenData token, int timestamp = 0, CancellationToken ct = default)
 	{
 		token.EnsureNotNull();
 		bool hasPublicProfile = token.Scope.Contains("public_profile");

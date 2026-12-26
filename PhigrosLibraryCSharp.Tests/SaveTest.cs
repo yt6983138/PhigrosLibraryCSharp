@@ -60,9 +60,9 @@ public class SaveTest
 		byte[] realInput = Convert.FromBase64String(input);
 		byte[] realExpected = Convert.FromBase64String(expected);
 
-		byte[] encrypted = await save.Encrypt(realInput);
+		byte[] encrypted = await save.EncryptAsync(realInput);
 		Assert.AreSequenceEqual(realExpected, encrypted);
-		byte[] decrypted = await save.Decrypt(encrypted);
+		byte[] decrypted = await save.DecryptAsync(encrypted);
 		Assert.AreSequenceEqual(realInput, decrypted);
 	}
 
@@ -75,9 +75,9 @@ public class SaveTest
 		byte[] realInput = Convert.FromBase64String(input);
 		byte[] realExpected = Convert.FromBase64String(expected);
 
-		byte[] decrypted = await save.Decrypt(realInput);
+		byte[] decrypted = await save.DecryptAsync(realInput);
 		Assert.AreSequenceEqual(realExpected, decrypted);
-		byte[] encrypted = await save.Encrypt(decrypted);
+		byte[] encrypted = await save.EncryptAsync(decrypted);
 		Assert.AreSequenceEqual(realInput, encrypted);
 	}
 
@@ -162,7 +162,7 @@ public class SaveTest
 	{
 		string expected = "testObjectId";
 		ExposedSave save = this.PrepareGetPlayerInfoSave(expected, "test nick name", "testUsername", DateTime.Parse("2026/05/04 05:23"), DateTime.Parse("2026/08/01 13:10"));
-		string objectId = await save.GetUserObjectId();
+		string objectId = await save.GetUserObjectIdAsync();
 
 		Assert.AreEqual(expected, objectId);
 		Assert.AreEqual(expected, save.CachedUserId);
@@ -175,7 +175,7 @@ public class SaveTest
 		await save.GetPlayerInfoAsync();
 
 		save.RequestHandler = (_, _, _) => throw new InvalidOperationException("Request handler should not be called when user object id is cached");
-		string objectId = await save.GetUserObjectId();
+		string objectId = await save.GetUserObjectIdAsync();
 
 		Assert.AreEqual(expected, objectId);
 	}
