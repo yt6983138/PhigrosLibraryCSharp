@@ -210,11 +210,11 @@ public class LoginTest
 		Assert.AreEqual("public_profile", result.Data.Scope);
 	}
 
-	[DataRow("authorization_pending", null)]
-	[DataRow("authorization_waiting", null)]
-	[DataRow("access_denied", null)]
+	[DataRow("authorization_pending")]
+	[DataRow("authorization_waiting")]
+	[DataRow("")]
 	[TestMethod]
-	public async Task TestCheckQRCodeResultFailingReturnsNull(string error, object? _)
+	public async Task TestCheckQRCodeResultFailingReturnsNull(string error)
 	{
 		CompleteQRCodeData qrCodeData = new()
 		{
@@ -238,6 +238,35 @@ public class LoginTest
 
 		TapTapTokenData? result = await TapTapHelper.CheckQRCodeResultAsync(qrCodeData);
 		Assert.IsNull(result);
+	}
+
+	[TestMethod]
+	public async Task TestCheckQRCodeResultDeniedThrows()
+	{
+		CompleteQRCodeData qrCodeData = new()
+		{
+			DeviceId = "test_device_id",
+			DeviceCode = "test_device_code",
+			ExpiresInSeconds = 300,
+			Url = "https://taptap.local/qr/test",
+			Interval = 5,
+		};
+
+		TapTapHelper.Proxy = this.GetTapTapMockProxy(
+			HttpResponseMessage.CreateJson("""
+				{
+					"data": {
+						"error": "access_denied"
+					}
+				}
+				""", HttpStatusCode.BadRequest),
+			new Uri(TapTapHelper.ChinaTokenUrl),
+			HttpMethod.Post);
+
+		RequestException ex = await Assert.ThrowsExactlyAsync<RequestException>(async () =>
+			await TapTapHelper.CheckQRCodeResultAsync(qrCodeData));
+		Assert.AreEqual(RequestException.FailingType.Denied, ex.Failing);
+		Assert.AreEqual(HttpStatusCode.BadRequest, ex.StatusCode);
 	}
 
 	[TestMethod]
@@ -473,6 +502,20 @@ public class LoginTest
 
 		string token = await LCHelper.LoginAndGetTokenAsync(authData);
 		Assert.AreEqual("lc_session_token_12345", token);
+	}
+
+	[TestMethod]
+	public async Task TestLoginWithAuthDataFailureThrows()
+	{
+		TapTapHelper.Proxy = this.GetTapTapMockProxy(
+			HttpResponseMessage.CreateJson("""{ "code": 211, "error": "Could not find user." }""", HttpStatusCode.BadRequest),
+			new Uri($"{Save.CloudServerAddress}/1.1/users"),
+			HttpMethod.Post);
+
+		RequestException ex = await Assert.ThrowsExactlyAsync<RequestException>(async () =>
+			await LCHelper.LoginWithAuthDataAsync(CreateTestAuthData()));
+		Assert.AreEqual(RequestException.FailingType.Unknown, ex.Failing);
+		Assert.AreEqual(HttpStatusCode.BadRequest, ex.StatusCode);
 	}
 
 	#endregion

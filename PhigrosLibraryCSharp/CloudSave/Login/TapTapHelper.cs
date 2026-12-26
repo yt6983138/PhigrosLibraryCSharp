@@ -154,8 +154,8 @@ public static class TapTapHelper
 	/// </summary>
 	/// <param name="qrCodeData">The completed QRCode data from <see cref="RequestLoginQRCodeAsync(string[], CancellationToken)"/>.</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
-	/// <returns><see langword="null"/> if not verified, the token data if verified.</returns>
-	/// <exception cref="Exception">Received unknown response</exception>
+	/// <returns><see langword="null"/> if not verified yet, the token data if verified.</returns>
+	/// <exception cref="RequestException">The user denied the login, or an unknown response was received.</exception>
 	public static async Task<TapTapTokenData?> CheckQRCodeResultAsync(CompleteQRCodeData qrCodeData, CancellationToken ct = default)
 	{
 		Dictionary<string, string> data = new()
@@ -178,13 +178,8 @@ public static class TapTapHelper
 				ct: ct);
 			return token;
 		}
-		catch (RequestException ex)
+		catch (RequestException ex) when (ex.Failing is FailingType.Pending or FailingType.Waiting or FailingType.None) // None shouldnt happen
 		{
-			if (ex.Failing == FailingType.None) // shouldnt happen
-				return null;
-			else if (ex.Failing == FailingType.Unknown)
-				throw;
-
 			return null;
 		}
 	}

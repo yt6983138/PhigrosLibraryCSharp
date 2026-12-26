@@ -2,6 +2,7 @@
 using PhigrosLibraryCSharp.CloudSave.HttpModels;
 using PhigrosLibraryCSharp.CloudSave.Login;
 using System.Diagnostics.CodeAnalysis;
+using System.Net;
 using System.Text;
 
 namespace PhigrosLibraryCSharp.Tests;
@@ -334,6 +335,26 @@ public class SaveTest
 			await save.GetSaveContextAsync(20);
 		});
 		Assert.AreEqual(2, ex.MaxValue);
+	}
+
+	[TestMethod]
+	public async Task TestFailedRequestsThrow()
+	{
+		ExposedSave save = this.PrepareSave(out _);
+		save.RequestHandler = (_, _, _) => Task.FromResult(HttpResponseMessage.CreateJson("{}", HttpStatusCode.Unauthorized));
+
+		Func<Task>[] requests =
+		[
+			() => save.GetPlayerInfoAsync(),
+			() => save.GetSaveInfoFromCloudAsync([]),
+			() => save.GetRawAddressAsync("https://phigros.local/fail"),
+		];
+		foreach (Func<Task> request in requests)
+		{
+			RequestException ex = await Assert.ThrowsExactlyAsync<RequestException>(request);
+			Assert.AreEqual(RequestException.FailingType.Unknown, ex.Failing);
+			Assert.AreEqual(HttpStatusCode.Unauthorized, ex.StatusCode);
+		}
 	}
 
 	// TODO: more tests for get save context

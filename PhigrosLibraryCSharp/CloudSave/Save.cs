@@ -201,6 +201,7 @@ public class Save : ISave
 	/// </param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns><see cref="SaveInfoContainer"/> containing all raw information.</returns>
+	/// <exception cref="RequestException">The request failed.</exception>
 	public async Task<SaveInfoContainer> GetSaveInfoFromCloudAsync(ICollection<KeyValuePair<string, string>>? queries = null, CancellationToken ct = default)
 	{
 		if (queries is null)
@@ -213,7 +214,7 @@ public class Save : ISave
 
 		using HttpResponseMessage response = await this.GetAsync(address, ct);
 		string content = await response.Content.ReadAsStringAsync(ct);
-		if (!response.IsSuccessStatusCode) throw new HttpRequestException($"Failed to fetch: {content}", null, response.StatusCode);
+		if (!response.IsSuccessStatusCode) throw new RequestException($"Failed to fetch: {content}", response.StatusCode, RequestException.FailingType.Unknown);
 		SaveInfoContainer container = JsonSerializer.Deserialize(content, CloudSaveSerializationContext.Default.SaveInfoContainer);
 		return container;
 	}
@@ -223,10 +224,11 @@ public class Save : ISave
 	/// <param name="address">Address to make request to.</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns><see cref="byte"/> array of content.</returns>
+	/// <exception cref="RequestException">The request failed.</exception>
 	public async Task<byte[]> GetRawAddressAsync(string address, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await this.GetAsync(address, ct);
-		if (!response.IsSuccessStatusCode) throw new HttpRequestException($"Failed to fetch.", null, response.StatusCode);
+		if (!response.IsSuccessStatusCode) throw new RequestException($"Failed to fetch.", response.StatusCode, RequestException.FailingType.Unknown);
 		byte[] content = await response.Content.ReadAsByteArrayAsync(ct);
 
 		return content;
@@ -272,6 +274,7 @@ public class Save : ISave
 	/// <see cref="GetPlayerInfoAsync(CancellationToken)"/> will also set the user object ID cache.
 	/// </remarks>
 	/// <returns>The user's object ID.</returns>
+	/// <exception cref="RequestException">The request failed.</exception>
 	public async ValueTask<string> GetUserObjectIdAsync()
 	{
 		if (this._userObjectId is not null)
@@ -284,11 +287,12 @@ public class Save : ISave
 	/// <remarks>
 	/// This method will set the user object ID cache, so subsequent calls to <see cref="GetUserObjectIdAsync"/> will be faster.
 	/// </remarks>
+	/// <exception cref="RequestException">The request failed.</exception>
 	public async Task<PlayerInfo> GetPlayerInfoAsync(CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await this.GetAsync(this.GetAddress(CloudMeAddress), ct);
 		string content = await response.Content.ReadAsStringAsync(ct);
-		if (!response.IsSuccessStatusCode) throw new HttpRequestException($"Failed to fetch: {content}", null, response.StatusCode);
+		if (!response.IsSuccessStatusCode) throw new RequestException($"Failed to fetch: {content}", response.StatusCode, RequestException.FailingType.Unknown);
 		JsonNode node = JsonNode.Parse(content).EnsureNotNull(content);
 
 		string objectId = node["objectId"].EnsureNotNull(content).GetValue<string>();

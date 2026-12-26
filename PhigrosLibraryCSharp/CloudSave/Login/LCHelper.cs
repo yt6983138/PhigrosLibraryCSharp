@@ -42,6 +42,7 @@ public static class LCHelper
 	/// <param name="failOnNotExist">[Unknown]</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>A <see cref="Dictionary{TKey, TValue}"/> containing the logged user information.</returns>
+	/// <exception cref="RequestException">The request failed.</exception>
 	public static async Task<JsonNode> LoginWithAuthDataAsync(LCCombinedAuthData data, bool failOnNotExist = false, CancellationToken ct = default)
 	{
 		JsonObject authData = new()
@@ -76,6 +77,7 @@ public static class LCHelper
 	/// <param name="failOnNotExist">[Unknown]</param>
 	/// <param name="ct">The cancellation token to cancel the operation.</param>
 	/// <returns>The session token of the user.</returns>
+	/// <exception cref="RequestException">The request failed.</exception>
 	public static async Task<string> LoginAndGetTokenAsync(LCCombinedAuthData data, bool failOnNotExist = false, CancellationToken ct = default)
 	{
 		JsonNode authData = await LoginWithAuthDataAsync(data, failOnNotExist, ct);
@@ -132,7 +134,7 @@ public static class LCHelper
 			TResponse ret = JsonSerializer.Deserialize(resultString, typeInfo).EnsureNotNull(resultString);
 			return ret;
 		}
-		throw new HttpRequestException(resultString, null, statusCode);
+		throw new RequestException(resultString, statusCode, RequestException.FailingType.Unknown);
 	}
 	private static string BuildUrl(string path, Dictionary<string, string> queryParams, bool withAPIVersion)
 	{
