@@ -8,10 +8,9 @@
 
 		<IsAotCompatible>true</IsAotCompatible>
 
-		<AssemblyVersion>5.2.1</AssemblyVersion>
-		
+		<Version>6.0.0</Version>
+
 		<PackageId>$(AssemblyName)</PackageId>
-		<Version>$(AssemblyVersion)</Version>
 		<Authors>yt6983138</Authors>
 		<Description>
 			A C# implementation of PhigrosLibrary, allowing you to integrate Phigros login workflow and process your scores nicely.
